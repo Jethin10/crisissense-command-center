@@ -4,7 +4,7 @@
     "engine": "rules",
     "model": null,
     "cases": 60,
-    "generatedAt": "2026-12-11T16:13:35.661Z",
+    "generatedAt": "2026-12-11T16:31:21.592Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
       "prioritizer": "prioritizer@2.1.0",
@@ -246,7 +246,7 @@
     "engine": "rules",
     "model": null,
     "cases": 52,
-    "generatedAt": "2026-12-11T16:13:35.668Z",
+    "generatedAt": "2026-12-11T16:31:21.599Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
       "prioritizer": "prioritizer@2.1.0",

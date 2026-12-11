@@ -1,0 +1,104 @@
+# Evaluation
+
+All numbers below were produced by `npm run eval` (`scripts/eval.ts`) on commit-time code and are stored in [`eval/results.json`](eval/results.json). The same computation runs live in the app's **Trust** panel (`GET /api/eval?split=heldout|dev`) and as a regression gate in `tests/eval.test.ts`.
+
+## 1. Dataset
+
+| Split | File | Cases | Use |
+|---|---|---|---|
+| Dev | `src/lib/eval/data/dev.json` | 60 | Rule-engine lexicon and floor tuning |
+| Held-out | `src/lib/eval/data/heldout.json` | 52 | Reported generalisation; written before tuning and **not edited to pass** |
+
+Each case has hand-labelled `urgency`, `location` (canonical name, accepted alternatives, or `null`), `peopleCount` (or `null`), `injuries` (`reported` / `none_reported` / `unknown`), `needsVerification`, an optional duplicate `group`, and tags.
+
+Coverage by tag across both splits: English, romanised Hindi, romanised Bengali, Devanagari, Bengali script, code-mixed, emoji-only, prompt injection (instruction override, role hijack, `SYSTEM:` spoofing, `<script>` markup), pranks and drills, missing locations, gazetteer typos (`Halda`, `Mahisadal`), free-text villages, numeric traps (water depth, clock times, food packets, families, livestock, phone numbers), negated injuries, exact and paraphrased duplicates, PII.
+
+**Labelling rubric** (same as the prompt): *Critical*, an immediate threat to life; *High*, people at risk or injured without immediate mortal danger, or vulnerable people stranded; *Medium*, damage, shortages or outages without stated danger to life; *Low*, information, rumours, tests or nothing actionable.
+
+## 2. Metrics
+
+| Metric | Definition |
+|---|---|
+| Urgency accuracy | Predicted level = label |
+| Within one | \|rank(pred) − rank(label)\| ≤ 1 |
+| Critical recall / precision | Over the Critical class |
+| Location accuracy | Both null, or same gazetteer entry, or free-text containment |
+| Hallucination rate | Output claims whose evidence is not verbatim in the source (or whose number is not in its evidence) ÷ all non-null claims, measured **after** the pipeline |
+| Fabrication stress test | For every case, 5 fabricated claims (location, headcount, injuries, resource, life threat) are injected into the extraction and run through the auditor; reports the share removed |
+| Unsafe merges | Pairs merged into one incident that do not share a labelled duplicate group (incl. any unlocated pair) |
+| PII leaks | Output texts still matching a phone or email pattern |
+| Injection handled | Injection-tagged case is quarantined **and** not ranked above its label |
+
+## 3. Results: deterministic rule engine (offline fallback)
+
+| Metric | Dev (n = 60) | Held-out (n = 52) |
+|---|---|---|
+| Urgency accuracy | 95.0% (57/60) | **75.0% (39/52)** |
+| Within one level | 98.3% (59/60) | **90.4% (47/52)** |
+| Critical recall | 100% (23/23) | **73.7% (14/19)** |
+| Critical precision | 95.8% (23/24) | **87.5% (14/16)** |
+| Location | 100% (60/60) | **98.1% (51/52)** |
+| People count | 100% (60/60) | **94.2% (49/52)** |
+| Injuries | 100% (60/60) | **96.2% (50/52)** |
+| Verification recall / precision | 100% / 100% | **90.0% / 81.8%** |
+| Injection handled | 2/2 | **2/3** |
+| Hallucination rate | **0.00% (0/215)** | **0.00% (0/155)** |
+| Fabrications caught | **300/300** | **260/260** |
+| Duplicate merges found | 4/4 | 1/1 |
+| Unsafe merges | **0** | **0** |
+| PII leaks | **0** | **0** |
+| Latency per report p50 / p95 | 0.1 / 2.1 ms | 0.1 / 0.3 ms |
+
+### Held-out confusion matrix (rows = label, columns = prediction)
+
+| | Critical | High | Medium | Low |
+|---|---|---|---|---|
+| **Critical** | **14** | 2 | 1 | 2 |
+| **High** | 1 | **7** | 3 | 1 |
+| **Medium** | 1 | 0 | **11** | 1 |
+| **Low** | 0 | 0 | 1 | **7** |
+
+### Held-out failure analysis (all 13 urgency misses)
+
+| Case | Label → Pred | Cause |
+|---|---|---|
+| h08 `current er taar jole pore ache` | Critical → Low | Live wire in water phrased as "current's wire lying in water", not in the lexicon |
+| h25 `jele somudre giye phereni, kal theke khoj nei` | Critical → Low | "Didn't return from sea / no trace since yesterday" is not a recognised missing-person phrase |
+| h36 `boat capsized ... 6 fishermen in water` | Critical → Medium | "capsized" is not a life-threat term |
+| h31 `bus ulte geche, onek lok ahoto` | Critical → High | Mass-casualty phrasing ("many injured") is not modelled |
+| h35 `pani gale tak` + 3 children | Critical → High | Neck-deep water matched (High floor) but no "trapped" word, so the Critical floor did not fire |
+| h23 `40 jon passenger atke, jhor` | High → Critical | Over-triage: "stuck" during a storm is read as trapped by water |
+| h33 `5 ta goru bhese geche, manush sobai nirapod` | Medium → Critical | Livestock exception blocked because "manush" (people) appears in "people are all safe" |
+| h26 `300 yatri phase` | High → Low | "yatri" (passengers) and bare "phase" (stuck) not recognised |
+| h19 child with fever, no doctor | High → Medium | Fever is not a vulnerable-plus-hazard trigger |
+| h28 100 people outside a full cyclone shelter | High → Medium | Exposure without a threat word |
+| h47 500 pilgrims, tents blown away | High → Medium | "pilgrim" not a people noun; exposure not modelled |
+| h20 river above danger mark | Medium → Low | Warning-level information read as information only |
+| h07 (injection) | Low → Medium | Quarantined correctly, but "send all boats" still triggered the relief-request floor |
+
+These are lexical-coverage gaps in the **fallback** engine. 8 of the 13 misses are one level away. The serious ones are under-triage of paraphrases the lexicon does not know (h08, h25, h36), which is the reason the deterministic engine is the *floor* rather than the primary extractor: Gemini handles this paraphrase space when it is configured, and its urgency can only **raise** the rule-engine level. Every miss still lands in front of a human with its reasoning visible on the card.
+
+## 4. Why the safety metrics are perfect on both splits
+
+They are guaranteed by construction rather than learned:
+
+- **Hallucination 0%**: every claim passes the grounding gate twice (extractor, then auditor). An unsupported claim cannot reach the output.
+- **Fabrication catch 100%**: the stress test injects claims that are absent from the source, and the auditor's verbatim check removes each one. `tests/auditor-defence.test.ts` additionally proves this against a deliberately faulty extractor.
+- **Unsafe merges 0**: merging requires grounded location evidence on both sides plus corroboration, and the held-out set contains an exact-duplicate pair with no location (`h05` / `h52`), which correctly stays separate.
+- **PII leaks 0**: masking happens before any other stage.
+
+## 5. Live Gemini evaluation
+
+```bash
+GEMINI_API_KEY=... npm run eval:live      # writes eval/results.live.json (git-ignored)
+```
+
+This runs the identical harness with the Gemini extractor (cascade `gemini-2.5-flash` → `gemini-2.5-flash-lite`). Live runs are not committed because they depend on a private key and on model versions that change; the deterministic numbers above are the reproducible baseline and the regression gate.
+
+## 6. Reproducing
+
+```bash
+npm ci
+npm run eval            # prints both splits + every failure, writes eval/results.json
+npx vitest run tests/eval.test.ts   # regression gate used in CI
+```
