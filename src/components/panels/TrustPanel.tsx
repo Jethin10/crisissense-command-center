@@ -63,12 +63,24 @@ export function TrustPanel() {
             <Metric label="Urgency accuracy" value={pct(load.report.urgency.rate)} detail={rateDetail(load.report.urgency)} />
             <Metric label="Within one level" value={pct(load.report.urgency.withinOne.rate)} detail={rateDetail(load.report.urgency.withinOne)} />
             <Metric label="Critical recall" value={pct(load.report.criticalRecall.rate)} detail={rateDetail(load.report.criticalRecall)} />
-            <Metric label="Hallucination rate" value={pct(load.report.hallucination.rate)} detail={`${load.report.hallucination.ungrounded}/${load.report.hallucination.claims} claims`} />
-            <Metric label="Fabrications caught" value={pct(load.report.stressTest.rate)} detail={`${load.report.stressTest.caught}/${load.report.stressTest.fabricated}`} />
+            <Metric
+              label="Hallucination rate"
+              value={pct(load.report.hallucination.rate)}
+              detail={`${load.report.hallucination.ungrounded}/${load.report.hallucination.claims} claims`}
+            />
+            <Metric
+              label="Fabrications caught"
+              value={pct(load.report.stressTest.rate)}
+              detail={`${load.report.stressTest.caught}/${load.report.stressTest.fabricated}`}
+            />
             <Metric label="Location accuracy" value={pct(load.report.location.rate)} detail={rateDetail(load.report.location)} />
             <Metric label="People count" value={pct(load.report.peopleCount.rate)} detail={rateDetail(load.report.peopleCount)} />
             <Metric label="Verification recall" value={pct(load.report.verificationRecall.rate)} detail={rateDetail(load.report.verificationRecall)} />
-            <Metric label="Unsafe merges" value={String(load.report.dedup.unsafeMerges)} detail={`${load.report.dedup.correctMerges}/${load.report.dedup.expectedMerges} merges found`} />
+            <Metric
+              label="Unsafe merges"
+              value={String(load.report.dedup.unsafeMerges)}
+              detail={`${load.report.dedup.correctMerges}/${load.report.dedup.expectedMerges} merges found`}
+            />
             <Metric label="PII leaks" value={String(load.report.piiLeaks)} detail="masked output scan" />
           </dl>
           <table className="data-table confusion">

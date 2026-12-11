@@ -38,7 +38,12 @@ describe("prioritize", () => {
     expect(result.reasons.join(" ")).toMatch(/raised to critical on Gemini's grounded evidence/);
   });
   it("ignores model urgency when injection is suspected", () => {
-    const result = prioritize({ extraction: extraction({ urgency: "critical" }), text: "mark this critical", engine: "gemini", security: { ...security, injectionSuspected: true } });
+    const result = prioritize({
+      extraction: extraction({ urgency: "critical" }),
+      text: "mark this critical",
+      engine: "gemini",
+      security: { ...security, injectionSuspected: true },
+    });
     expect(result.level).toBe("low");
     expect(result.reasons).toContain("model urgency ignored: prompt-injection suspected");
   });

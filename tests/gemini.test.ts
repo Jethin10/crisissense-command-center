@@ -34,7 +34,10 @@ describe("generateStructured", () => {
     expect(JSON.parse(String(init?.body)).generationConfig).toMatchObject({ temperature: 0, responseMimeType: "application/json" });
   });
   it("falls through the model cascade on HTTP errors", async () => {
-    const fetchImpl = vi.fn<FetchLike>().mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(geminiResponse({ ok: 2 }));
+    const fetchImpl = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(geminiResponse({ ok: 2 }));
     await expect(request(fetchImpl)).resolves.toMatchObject({ ok: true, model: "model-b" });
   });
   it("reports typed failure reasons", async () => {
@@ -92,7 +95,10 @@ describe("normalizeLlmItem / normalizeLlmBatch", () => {
       location: { value: "", evidence: "" },
       peopleCount: { value: 0, evidence: "" },
       injuries: { status: "reported", count: 0, evidence: "" },
-      resourcesNeeded: [{ type: "food", evidence: "" }, { type: "ambulance", evidence: "send ambulance" }],
+      resourcesNeeded: [
+        { type: "food", evidence: "" },
+        { type: "ambulance", evidence: "send ambulance" },
+      ],
       lifeThreatEvidence: ["", "trapped"],
       confidence: 1.4,
     });
@@ -107,7 +113,11 @@ describe("normalizeLlmItem / normalizeLlmBatch", () => {
   });
   it("keeps real values and passes non-objects through for Zod to reject", async () => {
     const { normalizeLlmBatch, normalizeLlmItem } = await import("@/lib/ai/normalize");
-    const real = { location: { value: "Haldia", evidence: "Haldia" }, peopleCount: { value: 3, evidence: "3 log" }, injuries: { status: "reported", count: 2, evidence: "2 ghayal" } };
+    const real = {
+      location: { value: "Haldia", evidence: "Haldia" },
+      peopleCount: { value: 3, evidence: "3 log" },
+      injuries: { status: "reported", count: 2, evidence: "2 ghayal" },
+    };
     expect(normalizeLlmItem(real)).toMatchObject(real);
     expect(normalizeLlmItem("junk")).toBe("junk");
     expect(normalizeLlmItem({ location: undefined, injuries: "x" })).toMatchObject({ location: null, injuries: "x" });

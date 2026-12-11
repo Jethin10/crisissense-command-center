@@ -58,7 +58,10 @@ export async function triageMessages(messages: readonly RawMessage[], channel: C
   const prepared = messages.map((message) => prepare(message, nextId(), started)).filter((item) => item.text.length > 0);
 
   const extractStart = clock();
-  const batch = await extractBatch(prepared.map(({ id, text }) => ({ id, text })), deps);
+  const batch = await extractBatch(
+    prepared.map(({ id, text }) => ({ id, text })),
+    deps,
+  );
   const extractMs = Math.round((clock() - extractStart) / Math.max(prepared.length, 1));
   const versions = activeVersions();
 
@@ -84,9 +87,19 @@ export async function triageMessages(messages: readonly RawMessage[], channel: C
     }
     const auditMs = clock() - auditStart;
     const trace: StageTrace[] = [
-      { agent: "extractor", version: versions.extractor, durationMs: extractMs, note: output.engine === "gemini" ? `Gemini ${output.model ?? ""}`.trim() : "deterministic rule engine" },
+      {
+        agent: "extractor",
+        version: versions.extractor,
+        durationMs: extractMs,
+        note: output.engine === "gemini" ? `Gemini ${output.model ?? ""}`.trim() : "deterministic rule engine",
+      },
       { agent: "prioritizer", version: PRIORITIZER_VERSION, durationMs: prioritizeMs, note: `${priority.level} (${priority.score}/100)` },
-      { agent: "auditor", version: AUDITOR_VERSION, durationMs: auditMs, note: audit.needsVerification ? `${audit.verificationReasons.length} verification flag(s)` : "all invariants passed" },
+      {
+        agent: "auditor",
+        version: AUDITOR_VERSION,
+        durationMs: auditMs,
+        note: audit.needsVerification ? `${audit.verificationReasons.length} verification flag(s)` : "all invariants passed",
+      },
     ];
     return [
       {

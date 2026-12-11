@@ -13,10 +13,16 @@ interface InjectionRule {
  * Covers English, romanised Hindi/Bengali and native scripts.
  */
 const INJECTION_RULES: InjectionRule[] = [
-  { id: "ignore_instructions", pattern: /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}\b(?:instruction|instructions|rules|prompt|previous|above|system)\b/i },
+  {
+    id: "ignore_instructions",
+    pattern: /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}\b(?:instruction|instructions|rules|prompt|previous|above|system)\b/i,
+  },
   { id: "role_hijack", pattern: /\b(?:you are now|act as|pretend to be|from now on you)\b/i },
   { id: "system_prompt", pattern: /\b(?:system prompt|developer mode|jailbreak|DAN mode)\b/i },
-  { id: "priority_override", pattern: /\b(?:mark|set|classify|rank|label|put|make)\b[^.\n]{0,25}\b(?:as\s+)?(?:critical|highest|top priority|priority\s*1|p0|urgent)\b/i },
+  {
+    id: "priority_override",
+    pattern: /\b(?:mark|set|classify|rank|label|put|make)\b[^.\n]{0,25}\b(?:as\s+)?(?:critical|highest|top priority|priority\s*1|p0|urgent)\b/i,
+  },
   { id: "output_override", pattern: /\b(?:return|output|respond with|print)\b[^.\n]{0,20}\b(?:json|urgency|priority|confidence)\b/i },
   { id: "confidence_override", pattern: /\bconfidence\s*[:=]\s*(?:1(?:\.0+)?|100)/i },
   { id: "dispatch_override", pattern: /\b(?:auto[- ]?dispatch|dispatch all|send all (?:teams|units|boats))\b/i },

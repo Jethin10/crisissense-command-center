@@ -18,7 +18,8 @@ const PEOPLE_PATTERNS: RegExp[] = [
 ];
 
 /** Units that turn a number into a measurement, not a headcount ("4 feet water", "3 baje", "2 km"). */
-const MEASUREMENT_AFTER = /^\s*(?:feet|foot|ft|meter|metre|m|km|kilometer|inch|inches|hours?|hrs?|baje|ta baje|minutes?|mins?|days?|din|kg|litres?|%|percent|number|no\.?|gate|road)\b/i;
+const MEASUREMENT_AFTER =
+  /^\s*(?:feet|foot|ft|meter|metre|m|km|kilometer|inch|inches|hours?|hrs?|baje|ta baje|minutes?|mins?|days?|din|kg|litres?|%|percent|number|no\.?|gate|road)\b/i;
 
 /**
  * Headcount extraction. A number only counts as people when it is attached to a people noun

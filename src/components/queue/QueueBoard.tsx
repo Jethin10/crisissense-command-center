@@ -1,13 +1,27 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ReviewRecord, TriagedReport, TriageMeta } from "@/lib/domain/types";
+import type { Incident, ReviewRecord, TriagedReport, TriageMeta } from "@/lib/domain/types";
 import type { QueueView } from "@/lib/pipeline/queue";
 import { useLocale } from "../common/LocaleProvider";
 import { Tabs } from "../common/Tabs";
 import { IncidentCard, type ReviewHandlers } from "./IncidentCard";
 
 type Filter = "all" | "verify" | "verified" | "rejected";
+
+function singleReportIncident(report: TriagedReport): Incident {
+  return {
+    id: `rej-${report.id}`,
+    primaryReportId: report.id,
+    reportIds: [report.id],
+    mergeReason: null,
+    priority: report.priority,
+    hazard: report.extraction.hazard,
+    locationLabel: report.extraction.location?.value ?? null,
+    peopleCount: report.extraction.peopleCount?.value ?? null,
+    needs: [],
+  };
+}
 
 interface QueueBoardProps extends ReviewHandlers {
   view: QueueView;
@@ -24,28 +38,20 @@ export function QueueBoard({ view, reports, reviews, meta, onClear, ...handlers 
   const byId = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
 
   const statusOf = (id: string): string => reviews[id]?.status ?? "pending";
-  const needsReview = view.incidents.filter((incident) => byId.get(incident.primaryReportId)?.needsVerification && statusOf(incident.primaryReportId) === "pending");
+  const needsReview = view.incidents.filter(
+    (incident) => byId.get(incident.primaryReportId)?.needsVerification && statusOf(incident.primaryReportId) === "pending",
+  );
   const verified = view.incidents.filter((incident) => ["confirmed", "edited"].includes(statusOf(incident.primaryReportId)));
   const rejected = reports.filter((report) => statusOf(report.id) === "rejected");
 
-  const visible =
-    filter === "verify"
-      ? needsReview
-      : filter === "verified"
-        ? verified
-        : filter === "rejected"
-          ? rejected.map((report) => ({
-              id: `rej-${report.id}`,
-              primaryReportId: report.id,
-              reportIds: [report.id],
-              mergeReason: null,
-              priority: report.priority,
-              hazard: report.extraction.hazard,
-              locationLabel: report.extraction.location?.value ?? null,
-              peopleCount: report.extraction.peopleCount?.value ?? null,
-              needs: [],
-            }))
-          : view.incidents;
+  const lanes: Readonly<Record<Filter, readonly Incident[]>> = {
+    all: view.incidents,
+    verify: needsReview,
+    verified,
+    // Rejected reports are excluded from merging, so each is shown as its own single-report card.
+    rejected: rejected.map(singleReportIncident),
+  };
+  const visible = lanes[filter];
 
   return (
     <section className="panel queue" aria-labelledby="queue-title" id="queue">

@@ -34,7 +34,20 @@ describe("labelled datasets", () => {
     const all = [...DATASETS.dev, ...DATASETS.heldout];
     expect(new Set(all.map((item) => item.id)).size).toBe(all.length);
     const tags = new Set(all.flatMap((item) => item.tags));
-    for (const tag of ["en", "hi-roman", "bn-roman", "hi-script", "bn-script", "code-mixed", "injection", "prank", "no-location", "numeric-trap", "duplicate", "typo"]) {
+    for (const tag of [
+      "en",
+      "hi-roman",
+      "bn-roman",
+      "hi-script",
+      "bn-script",
+      "code-mixed",
+      "injection",
+      "prank",
+      "no-location",
+      "numeric-trap",
+      "duplicate",
+      "typo",
+    ]) {
       expect(tags).toContain(tag);
     }
   });

@@ -18,13 +18,7 @@ export interface SecurityAssessment {
 }
 
 export type VerificationReasonCode =
-  | "low_confidence"
-  | "missing_location"
-  | "prompt_injection"
-  | "possible_prank"
-  | "hallucination_stripped"
-  | "unintelligible"
-  | "engine_disagreement";
+  "low_confidence" | "missing_location" | "prompt_injection" | "possible_prank" | "hallucination_stripped" | "unintelligible" | "engine_disagreement";
 
 export interface VerificationReason {
   code: VerificationReasonCode;

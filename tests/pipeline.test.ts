@@ -16,7 +16,12 @@ function respond(results: Array<Extraction & { id: string }>): FetchLike {
   return vi.fn<FetchLike>(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results }) }] } }] })));
 }
 
-const deps = (fetchImpl: FetchLike) => ({ config: LIVE, fetchImpl, breaker: new CircuitBreaker(), cache: new LruCache<{ extraction: Extraction; model: string }>(10, 60_000) });
+const deps = (fetchImpl: FetchLike) => ({
+  config: LIVE,
+  fetchImpl,
+  breaker: new CircuitBreaker(),
+  cache: new LruCache<{ extraction: Extraction; model: string }>(10, 60_000),
+});
 
 describe("extractBatch with Gemini", () => {
   it("uses validated model output, strips hallucinated fields and records the model", async () => {
@@ -51,7 +56,9 @@ describe("extractBatch with Gemini", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
   it("falls back per report to the rule engine when output fails schema validation", async () => {
-    const fetchImpl = vi.fn<FetchLike>(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"results":[{"id":"x","urgency":"apocalyptic"}]}' }] } }] })));
+    const fetchImpl = vi.fn<FetchLike>(
+      async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"results":[{"id":"x","urgency":"apocalyptic"}]}' }] } }] })),
+    );
     const result = await extractBatch([{ id: "x", text: "Haldia flood, 3 log phase" }], deps(fetchImpl));
     expect(result).toMatchObject({ engine: "rules", fallbackReason: "invalid_output" });
     expect(result.outputs.get("x")?.extraction.location?.value).toBe("Haldia");
@@ -80,14 +87,26 @@ describe("extractBatch with Gemini", () => {
           }),
         ),
     );
-    const result = await extractBatch([{ id: "good", text: "flood here" }, { id: "bad", text: "Haldia flood" }], deps(fetchImpl));
+    const result = await extractBatch(
+      [
+        { id: "good", text: "flood here" },
+        { id: "bad", text: "Haldia flood" },
+      ],
+      deps(fetchImpl),
+    );
     expect(result.outputs.get("good")).toMatchObject({ engine: "gemini", extraction: { location: null, peopleCount: null } });
     expect(result.outputs.get("bad")?.engine).toBe("rules");
     expect(result.fallbackReason).toBe("invalid_output");
   });
   it("falls back for reports the model skipped", async () => {
     const fetchImpl = respond([{ id: "a", ...extraction() }]);
-    const result = await extractBatch([{ id: "a", text: "one" }, { id: "b", text: "two flood" }], deps(fetchImpl));
+    const result = await extractBatch(
+      [
+        { id: "a", text: "one" },
+        { id: "b", text: "two flood" },
+      ],
+      deps(fetchImpl),
+    );
     expect(result.outputs.get("b")?.engine).toBe("rules");
     expect(result.fallbackReason).toBe("invalid_output");
   });
@@ -139,7 +158,12 @@ describe("triageMessages", () => {
   });
   it("falls back to the rule engine when the model returns no result for a report", async () => {
     const fetchImpl = respond([]);
-    const response = await triageMessages([{ text: "Haldia flood" }], "text", { config: LIVE, fetchImpl, breaker: new CircuitBreaker(), cache: new LruCache(5, 1000) });
+    const response = await triageMessages([{ text: "Haldia flood" }], "text", {
+      config: LIVE,
+      fetchImpl,
+      breaker: new CircuitBreaker(),
+      cache: new LruCache(5, 1000),
+    });
     expect(response.reports[0]?.engine).toBe("rules");
   });
 });

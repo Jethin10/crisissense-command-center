@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -21,10 +21,10 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Reading the nonce opts this route into dynamic rendering so every response gets a fresh CSP nonce.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Render per request so Next.js can stamp the middleware's fresh CSP nonce onto every script tag.
+  await connection();
   return (
-    <html lang="en" data-nonce-present={nonce ? "true" : "false"}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

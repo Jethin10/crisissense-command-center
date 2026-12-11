@@ -51,7 +51,9 @@ export interface ExtractorBatchResult {
 export const sharedExtractionCache = new LruCache<{ extraction: Extraction; model: string }>(500, 60 * 60 * 1000);
 
 function cacheKey(text: string, config: GeminiConfig): string {
-  return createHash("sha256").update(`${ACTIVE_EXTRACTOR_PROMPT.version}|${config.models.join(",")}|${text}`).digest("hex");
+  return createHash("sha256")
+    .update(`${ACTIVE_EXTRACTOR_PROMPT.version}|${config.models.join(",")}|${text}`)
+    .digest("hex");
 }
 
 function fromGemini(input: ExtractorInput, extraction: Extraction, model: string): ExtractorOutput {

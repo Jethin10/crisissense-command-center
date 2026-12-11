@@ -3,9 +3,47 @@ import { findGazetteerMatch } from "@/lib/knowledge/gazetteer";
 
 /** Capitalised words that are never place names even after a preposition. */
 const NOT_PLACES = new Set([
-  "i", "we", "the", "please", "help", "my", "our", "us", "me", "you", "god", "sir", "madam", "urgent", "sos", "water", "flood",
-  "night", "morning", "evening", "today", "now", "here", "there", "home", "house", "roof", "ndrf", "sdrf", "it", "this", "that",
-  "all", "every", "my house", "a", "an", "ambulance", "hospital", "danger", "risk",
+  "i",
+  "we",
+  "the",
+  "please",
+  "help",
+  "my",
+  "our",
+  "us",
+  "me",
+  "you",
+  "god",
+  "sir",
+  "madam",
+  "urgent",
+  "sos",
+  "water",
+  "flood",
+  "night",
+  "morning",
+  "evening",
+  "today",
+  "now",
+  "here",
+  "there",
+  "home",
+  "house",
+  "roof",
+  "ndrf",
+  "sdrf",
+  "it",
+  "this",
+  "that",
+  "all",
+  "every",
+  "my house",
+  "a",
+  "an",
+  "ambulance",
+  "hospital",
+  "danger",
+  "risk",
 ]);
 
 const PREPOSITION_PLACE = /\b(?:near|at|in|opposite|behind|beside|from|of)\s+((?:[A-Z][a-z]{2,})(?:\s+[A-Z][a-z]{2,}){0,2})/g;
@@ -15,7 +53,32 @@ const PREFIX_PLACE = /\b(?:village|gram|gaon|gaanv|para|mohalla)\s+([A-Z][a-z]{2
 const WARD = /\bward\s*(?:no\.?|number|#)?\s*(\d{1,3})\b/i;
 const NATIVE_SUFFIX_PLACE = /([ঀ-৿]{2,})\s?(গ্রাম|পাড়া|বাজার|মোড়|ঘাট)|([ऀ-ॿ]{2,})\s?(गांव|गाँव|बाजार|बाज़ार|घाट)/u;
 
-const SUFFIX_STOP = new Set(["amader", "amar", "hamara", "hamare", "mera", "the", "our", "my", "this", "that", "near", "big", "small", "main", "local", "relief", "your", "his", "her", "their", "same", "to", "in", "at"]);
+const SUFFIX_STOP = new Set([
+  "amader",
+  "amar",
+  "hamara",
+  "hamare",
+  "mera",
+  "the",
+  "our",
+  "my",
+  "this",
+  "that",
+  "near",
+  "big",
+  "small",
+  "main",
+  "local",
+  "relief",
+  "your",
+  "his",
+  "her",
+  "their",
+  "same",
+  "to",
+  "in",
+  "at",
+]);
 
 function prepositionPlace(text: string): GroundedLocation | null {
   for (const match of text.matchAll(PREPOSITION_PLACE)) {

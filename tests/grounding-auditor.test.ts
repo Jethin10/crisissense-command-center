@@ -122,7 +122,9 @@ describe("auditQueue invariants", () => {
       needs: [],
     };
     const plan = {
-      suggestions: [{ incidentId: "ghost", rank: 1, unitId: "x", unitLabel: "x", resource: "food", quantity: 1, rationale: "", status: "dispatched", autoDispatch: true }],
+      suggestions: [
+        { incidentId: "ghost", rank: 1, unitId: "x", unitLabel: "x", resource: "food", quantity: 1, rationale: "", status: "dispatched", autoDispatch: true },
+      ],
       unmet: [],
     } as unknown as ResourcePlan;
     const reports = new Map([located, unlocated, forged].map((r) => [r.id, r]));

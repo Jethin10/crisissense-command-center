@@ -26,7 +26,14 @@ export function ReviewActions({ status, subject, onConfirm, onEdit, onReject, on
   }
   return (
     <div className="review-actions" role="group" aria-label={subject}>
-      <button type="button" className="btn btn-confirm" onClick={onConfirm} aria-keyshortcuts="C" disabled={status === "confirmed"} aria-label={`${t("confirm")}: ${subject}`}>
+      <button
+        type="button"
+        className="btn btn-confirm"
+        onClick={onConfirm}
+        aria-keyshortcuts="C"
+        disabled={status === "confirmed"}
+        aria-label={`${t("confirm")}: ${subject}`}
+      >
         {t("confirm")}
       </button>
       <button type="button" className="btn btn-secondary" onClick={onEdit} aria-keyshortcuts="E" aria-label={`${t("edit")}: ${subject}`}>

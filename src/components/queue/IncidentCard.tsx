@@ -41,7 +41,11 @@ export function IncidentCard({ incident, reports, reviews, onConfirm, onEdit, on
   };
 
   return (
-    <article className={`card card-${incident.priority.level}${primary.needsVerification && status === "pending" ? " card-verify" : ""}`} aria-labelledby={`${id}-title`} onKeyDown={onKeyDown}>
+    <article
+      className={`card card-${incident.priority.level}${primary.needsVerification && status === "pending" ? " card-verify" : ""}`}
+      aria-labelledby={`${id}-title`}
+      onKeyDown={onKeyDown}
+    >
       <header className="card-header">
         <PriorityBadge level={incident.priority.level} score={incident.priority.score} />
         <h3 id={`${id}-title`}>{title}</h3>

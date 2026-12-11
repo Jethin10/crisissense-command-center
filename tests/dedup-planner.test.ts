@@ -40,7 +40,9 @@ describe("dedupe", () => {
   it("excludes rejected reports and uses operator edits for location", async () => {
     const a = await triageOne("5 log phase hue hain flood");
     const b = await triageOne("Sutahata 5 log phase hue hain flood");
-    const edited = dedupe([a, b], { [a.id]: { status: "edited", edit: { location: "Sutahata", peopleCount: 5, priority: "critical", note: "" }, updatedAt: null } });
+    const edited = dedupe([a, b], {
+      [a.id]: { status: "edited", edit: { location: "Sutahata", peopleCount: 5, priority: "critical", note: "" }, updatedAt: null },
+    });
     expect(edited).toHaveLength(1);
     const rejected = dedupe([a, b], { [a.id]: { status: "rejected", edit: null, updatedAt: null } });
     expect(rejected.flatMap((incident) => incident.reportIds)).not.toContain(a.id);

@@ -43,7 +43,13 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
       const known = new Set(state.reports.map((report) => report.id));
       const fresh = action.response.reports.filter((report) => !known.has(report.id));
       const logged = fresh.map((report) =>
-        entry("ingested", report.id, action.at, `${report.engine} · ${report.priority.level}${report.needsVerification ? " · needs verification" : ""}`, "system"),
+        entry(
+          "ingested",
+          report.id,
+          action.at,
+          `${report.engine} · ${report.priority.level}${report.needsVerification ? " · needs verification" : ""}`,
+          "system",
+        ),
       );
       return {
         ...state,

@@ -100,7 +100,10 @@ export const TriageRequestSchema = z.object({
   messages: z
     .array(
       z.object({
-        text: z.string().min(1).max(MAX_MESSAGE_LENGTH * 2),
+        text: z
+          .string()
+          .min(1)
+          .max(MAX_MESSAGE_LENGTH * 2),
         receivedAt: z.iso.datetime().optional(),
       }),
     )

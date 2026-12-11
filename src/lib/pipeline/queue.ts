@@ -13,7 +13,11 @@ export interface QueueView {
 export function buildQueue(reports: readonly TriagedReport[], reviews: Readonly<Record<string, ReviewRecord>> = {}): QueueView {
   const incidents = dedupe(reports, reviews);
   const plan = planResources(incidents);
-  const rejected = new Set(Object.entries(reviews).filter(([, review]) => review.status === "rejected").map(([id]) => id));
+  const rejected = new Set(
+    Object.entries(reviews)
+      .filter(([, review]) => review.status === "rejected")
+      .map(([id]) => id),
+  );
   const audit = auditQueue(incidents, plan, new Map(reports.map((report) => [report.id, report])), rejected);
   return { incidents, plan, audit };
 }

@@ -19,6 +19,8 @@ export function verifiedMapPoints(reports: readonly TriagedReport[], reviews: Re
   return reports.flatMap((report) => {
     const view = effectiveReport(report, reviews[report.id]);
     if (!view.humanVerified || !view.coordinates || !view.locationLabel) return [];
-    return [{ id: report.id, lat: view.coordinates.lat, lng: view.coordinates.lng, label: view.locationLabel, priority: view.priority, people: view.peopleCount }];
+    return [
+      { id: report.id, lat: view.coordinates.lat, lng: view.coordinates.lng, label: view.locationLabel, priority: view.priority, people: view.peopleCount },
+    ];
   });
 }

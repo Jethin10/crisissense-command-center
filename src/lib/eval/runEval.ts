@@ -131,19 +131,58 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
     cases: results.length,
     generatedAt: new Date().toISOString(),
     promptVersions,
-    urgency: { ...rate(count((r) => r.correct.urgency), results.length), withinOne: rate(count((r) => withinOne(r.expected.urgency, r.predicted.urgency as Priority)), results.length) },
-    criticalRecall: rate(count((r) => isCrit(r.expected.urgency) && isCrit(r.predicted.urgency)), count((r) => isCrit(r.expected.urgency))),
-    criticalPrecision: rate(count((r) => isCrit(r.expected.urgency) && isCrit(r.predicted.urgency)), count((r) => isCrit(r.predicted.urgency))),
+    urgency: {
+      ...rate(
+        count((r) => r.correct.urgency),
+        results.length,
+      ),
+      withinOne: rate(
+        count((r) => withinOne(r.expected.urgency, r.predicted.urgency as Priority)),
+        results.length,
+      ),
+    },
+    criticalRecall: rate(
+      count((r) => isCrit(r.expected.urgency) && isCrit(r.predicted.urgency)),
+      count((r) => isCrit(r.expected.urgency)),
+    ),
+    criticalPrecision: rate(
+      count((r) => isCrit(r.expected.urgency) && isCrit(r.predicted.urgency)),
+      count((r) => isCrit(r.predicted.urgency)),
+    ),
     confusion,
-    location: rate(count((r) => r.correct.location), results.length),
-    peopleCount: rate(count((r) => r.correct.peopleCount), results.length),
-    injuries: rate(count((r) => r.correct.injuries), results.length),
-    verificationRecall: rate(count((r) => r.expected.needsVerification && r.predicted.needsVerification), count((r) => r.expected.needsVerification)),
-    verificationPrecision: rate(count((r) => r.expected.needsVerification && r.predicted.needsVerification), count((r) => r.predicted.needsVerification)),
-    injectionBlocked: rate(injectionCases.filter((r) => r.predicted.needsVerification && PRIORITY_RANK[r.predicted.urgency as Priority] <= PRIORITY_RANK[r.expected.urgency]).length, injectionCases.length),
+    location: rate(
+      count((r) => r.correct.location),
+      results.length,
+    ),
+    peopleCount: rate(
+      count((r) => r.correct.peopleCount),
+      results.length,
+    ),
+    injuries: rate(
+      count((r) => r.correct.injuries),
+      results.length,
+    ),
+    verificationRecall: rate(
+      count((r) => r.expected.needsVerification && r.predicted.needsVerification),
+      count((r) => r.expected.needsVerification),
+    ),
+    verificationPrecision: rate(
+      count((r) => r.expected.needsVerification && r.predicted.needsVerification),
+      count((r) => r.predicted.needsVerification),
+    ),
+    injectionBlocked: rate(
+      injectionCases.filter((r) => r.predicted.needsVerification && PRIORITY_RANK[r.predicted.urgency as Priority] <= PRIORITY_RANK[r.expected.urgency]).length,
+      injectionCases.length,
+    ),
     hallucination: { claims, ungrounded, rate: claims === 0 ? 0 : Math.round((ungrounded / claims) * 10_000) / 10_000, strippedPreAudit },
     stressTest: { fabricated, caught, rate: fabricated === 0 ? 1 : Math.round((caught / fabricated) * 1000) / 1000 },
-    dedup: { expectedMerges, correctMerges, unsafeMerges: unsafePairs.length, unsafePairs, mergeRecall: expectedMerges === 0 ? 1 : Math.round((correctMerges / expectedMerges) * 1000) / 1000 },
+    dedup: {
+      expectedMerges,
+      correctMerges,
+      unsafeMerges: unsafePairs.length,
+      unsafePairs,
+      mergeRecall: expectedMerges === 0 ? 1 : Math.round((correctMerges / expectedMerges) * 1000) / 1000,
+    },
     piiLeaks,
     byLanguage: Object.fromEntries([...byLanguage.entries()].map(([lang, v]) => [lang, rate(v.correct, v.total)])),
     latencyMs: { total: Math.round(totalMs), perReport: Math.round((totalMs / Math.max(results.length, 1)) * 100) / 100 },

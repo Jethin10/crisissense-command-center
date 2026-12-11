@@ -33,7 +33,9 @@ export function normalizeLlmItem(item: unknown): unknown {
     location: groundedOrNull(item.location, blank),
     peopleCount: groundedOrNull(item.peopleCount, emptyNumber),
     injuries: normalizeInjuries(item.injuries),
-    resourcesNeeded: Array.isArray(item.resourcesNeeded) ? item.resourcesNeeded.filter((need) => isObject(need) && !blank(need.evidence)) : item.resourcesNeeded,
+    resourcesNeeded: Array.isArray(item.resourcesNeeded)
+      ? item.resourcesNeeded.filter((need) => isObject(need) && !blank(need.evidence))
+      : item.resourcesNeeded,
     lifeThreatEvidence: Array.isArray(item.lifeThreatEvidence) ? item.lifeThreatEvidence.filter((quote) => !blank(quote)) : item.lifeThreatEvidence,
     confidence: typeof item.confidence === "number" ? Math.min(1, Math.max(0, item.confidence)) : item.confidence,
   };

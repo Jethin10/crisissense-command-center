@@ -43,7 +43,9 @@ for (const split of splits) {
   results.push(report);
   console.log(summary(report));
   for (const failure of report.failures) {
-    const wrong = Object.entries(failure.correct).filter(([, ok]) => !ok).map(([field]) => field);
+    const wrong = Object.entries(failure.correct)
+      .filter(([, ok]) => !ok)
+      .map(([field]) => field);
     console.log(`    x ${failure.id} [${wrong.join(",")}] expected=${JSON.stringify(failure.expected)} got=${JSON.stringify(failure.predicted)}`);
   }
 }

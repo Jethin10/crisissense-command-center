@@ -32,10 +32,7 @@ export function LocaleProvider({ children, initialLocale = "en" }: { children: R
     writeStorage(STORAGE_KEY, next);
   }, []);
 
-  const value = useMemo<LocaleContextValue>(
-    () => ({ locale, setLocale, t: (key, params) => translate(locale, key, params) }),
-    [locale, setLocale],
-  );
+  const value = useMemo<LocaleContextValue>(() => ({ locale, setLocale, t: (key, params) => translate(locale, key, params) }), [locale, setLocale]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

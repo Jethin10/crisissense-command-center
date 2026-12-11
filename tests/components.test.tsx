@@ -23,7 +23,16 @@ describe("Tabs", () => {
   it("supports arrow, Home and End keys with roving tabindex", async () => {
     const onChange = vi.fn();
     renderWithLocale(
-      <Tabs label="Views" active="a" onChange={onChange} items={[{ key: "a", label: "A" }, { key: "b", label: "B", badge: 2 }, { key: "c", label: "C" }]}>
+      <Tabs
+        label="Views"
+        active="a"
+        onChange={onChange}
+        items={[
+          { key: "a", label: "A" },
+          { key: "b", label: "B", badge: 2 },
+          { key: "c", label: "C" },
+        ]}
+      >
         <p>panel</p>
       </Tabs>,
     );
@@ -180,7 +189,10 @@ describe("NightReplayPanel", () => {
 
 describe("QueueBoard", () => {
   async function setup() {
-    const reports = await Promise.all([triageOne("Sutahata mein 5 log chhat pe phase hue hain, paani badh raha hai"), triageOne("lol aliens 😂😂 just kidding")]);
+    const reports = await Promise.all([
+      triageOne("Sutahata mein 5 log chhat pe phase hue hain, paani badh raha hai"),
+      triageOne("lol aliens 😂😂 just kidding"),
+    ]);
     const handlers = { onConfirm: vi.fn(), onEdit: vi.fn(), onReject: vi.fn(), onRestore: vi.fn(), onClear: vi.fn() };
     return { reports, handlers };
   }
@@ -225,7 +237,9 @@ describe("QueueBoard", () => {
     };
     const view = buildQueue(reports, reviews);
     const meta = { engine: "rules" as const, model: null, fallbackReason: "api_error" as const, promptVersions: {} as never, latencyMs: 1, cacheHits: 0 };
-    renderWithLocale(<QueueBoard view={{ ...view, audit: { invariantsChecked: 1, violations: ["x"] } }} reports={reports} reviews={reviews} meta={meta} {...handlers} />);
+    renderWithLocale(
+      <QueueBoard view={{ ...view, audit: { invariantsChecked: 1, violations: ["x"] } }} reports={reports} reviews={reviews} meta={meta} {...handlers} />,
+    );
     expect(screen.getByText(/AI unavailable \(api error\)/)).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("1 invariant violation");
     expect(screen.getAllByText("Edited by operator").length).toBeGreaterThan(0);
@@ -238,11 +252,33 @@ describe("QueueBoard", () => {
 
   it("shows merged duplicates and an empty state", async () => {
     const reports = await Promise.all([triageOne("Sutahata 5 log chhat pe phase hue hain"), triageOne("SUTAHATA 5 people on roof, send boat")]);
-    const { rerender } = renderWithLocale(<QueueBoard view={buildQueue(reports)} reports={reports} reviews={{}} meta={null} onConfirm={vi.fn()} onEdit={vi.fn()} onReject={vi.fn()} onRestore={vi.fn()} onClear={vi.fn()} />);
+    const { rerender } = renderWithLocale(
+      <QueueBoard
+        view={buildQueue(reports)}
+        reports={reports}
+        reviews={{}}
+        meta={null}
+        onConfirm={vi.fn()}
+        onEdit={vi.fn()}
+        onReject={vi.fn()}
+        onRestore={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
     expect(screen.getByText("2 reports merged")).toBeInTheDocument();
     rerender(
       <LocaleProvider>
-        <QueueBoard view={buildQueue([])} reports={[]} reviews={{}} meta={null} onConfirm={vi.fn()} onEdit={vi.fn()} onReject={vi.fn()} onRestore={vi.fn()} onClear={vi.fn()} />
+        <QueueBoard
+          view={buildQueue([])}
+          reports={[]}
+          reviews={{}}
+          meta={null}
+          onConfirm={vi.fn()}
+          onEdit={vi.fn()}
+          onReject={vi.fn()}
+          onRestore={vi.fn()}
+          onClear={vi.fn()}
+        />
       </LocaleProvider>,
     );
     expect(screen.getByText(/No reports yet/)).toBeInTheDocument();
@@ -288,7 +324,9 @@ describe("EditDialog", () => {
   it("starts from an existing edit and allows clearing optional fields", async () => {
     const report = await triageOne("help");
     const onSave = vi.fn();
-    renderWithLocale(<EditDialog report={report} initial={{ location: null, peopleCount: null, priority: "low", note: "" }} onSave={onSave} onClose={vi.fn()} />);
+    renderWithLocale(
+      <EditDialog report={report} initial={{ location: null, peopleCount: null, priority: "low", note: "" }} onSave={onSave} onClose={vi.fn()} />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({ location: null, peopleCount: null, priority: "low", note: "" });
   });
@@ -298,7 +336,9 @@ describe("PlanPanel and AuditLogPanel", () => {
   it("lists suggestions with no dispatch control and shows unmet needs", async () => {
     const reports = await Promise.all([triageOne("Sutahata 5 log chhat pe phase hue hain, paani badh raha hai")]);
     const view = buildQueue(reports);
-    const { container } = renderWithLocale(<PlanPanel plan={{ ...view.plan, unmet: [{ incidentId: "x", resource: "food", reason: "out of stock" }] }} incidents={view.incidents} />);
+    const { container } = renderWithLocale(
+      <PlanPanel plan={{ ...view.plan, unmet: [{ incidentId: "x", resource: "food", reason: "out of stock" }] }} incidents={view.incidents} />,
+    );
     expect(screen.getByText(/Suggestions only/)).toBeInTheDocument();
     expect(screen.getByText(/NDRF flood rescue boat team/)).toBeInTheDocument();
     expect(screen.getByText(/food: out of stock/)).toBeInTheDocument();
@@ -326,7 +366,11 @@ describe("PlanPanel and AuditLogPanel", () => {
 describe("act warnings guard", () => {
   it("renders the replay panel without act warnings", async () => {
     await act(async () => {
-      renderWithLocale(<NightReplayPanel replay={{ running: false, done: 24, total: 24, clock: "04:00", speed: 1, setSpeed: vi.fn(), start: vi.fn(), pause: vi.fn(), reset: vi.fn() }} />);
+      renderWithLocale(
+        <NightReplayPanel
+          replay={{ running: false, done: 24, total: 24, clock: "04:00", speed: 1, setSpeed: vi.fn(), start: vi.fn(), pause: vi.fn(), reset: vi.fn() }}
+        />,
+      );
     });
     await waitFor(() => expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled());
   });

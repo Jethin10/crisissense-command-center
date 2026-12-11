@@ -4,12 +4,12 @@ This document covers how a citizen message becomes a ranked, verified, explainab
 
 ## 1. Goals and non-goals
 
-| Goals | Non-goals |
-|---|---|
-| Sort a flood of multilingual, noisy messages into an explainable priority queue in seconds | Replacing the human operator or dispatching anything |
-| Never present a fact the message did not state | Geocoding arbitrary addresses (only a vetted gazetteer is mapped) |
-| Keep working when the AI provider is slow, down, rate-limited or returns garbage | Multi-tenant persistence (state is per operator browser in this prototype) |
-| Make every AI decision auditable back to the source text | Translating messages (the original wording is the evidence) |
+| Goals                                                                                      | Non-goals                                                                  |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Sort a flood of multilingual, noisy messages into an explainable priority queue in seconds | Replacing the human operator or dispatching anything                       |
+| Never present a fact the message did not state                                             | Geocoding arbitrary addresses (only a vetted gazetteer is mapped)          |
+| Keep working when the AI provider is slow, down, rate-limited or returns garbage           | Multi-tenant persistence (state is per operator browser in this prototype) |
+| Make every AI decision auditable back to the source text                                   | Translating messages (the original wording is the evidence)                |
 
 ## 2. End-to-end flow
 
@@ -70,16 +70,20 @@ flowchart TB
 ```
 
 ### Extractor
+
 - Input: sanitised, PII-masked text. Output: `Extraction` (see `src/lib/domain/schema.ts`).
 - Gemini path: batch ≤ 8, structured output, Zod `LlmBatchSchema`. Results are cached by `sha256(promptVersion | models | text)`.
 - Fallback path (`rules/`): script- and function-word language ID; gazetteer matching (Latin / Bengali / Devanagari aliases, one-edit typo tolerance with a stop-list); free-text locality patterns; headcounts only when tied to a people noun (`5 log`, `৬ জন`, `family of 4`); injury negation; hazard, life-threat and resource lexicons. Every value it emits carries the matched substring as evidence.
 - A shadow rule-engine extraction always runs too, so the auditor can flag strong Gemini-vs-rules disagreement.
 
 ### Grounding gate (inside the Extractor, repeated by the Auditor)
+
 For each claim: the evidence must occur verbatim (case- and whitespace-insensitive) in the masked source. A location value must be supported by its evidence (token containment or the same gazetteer entry, which is how a typo-corrected value is allowed). A number must literally occur in its evidence as digits in any script or as a number word. Anything unsupported becomes `null` / `unknown`, and confidence is capped at 0.5.
 
 ### Prioritizer
+
 A transparent additive score (hazard base, life threats, injuries, headcount, vulnerable people, life-saving need) plus **ordered floor rules**, each with a human-readable reason:
+
 1. Immediate threat (drowning, swept away, unconscious, under debris, labour, cardiac, snakebite, bleeding, live wire, oxygen failing) → **Critical**
 2. Trapped or on a roof with rising water or fire → **Critical**
 3. Missing person in water or storm → **Critical**
@@ -92,22 +96,25 @@ A transparent additive score (hazard base, life threats, injuries, headcount, vu
 Gemini's urgency can never lower the level (safety asymmetry). It can raise it fully only when it supplies a life-threat quote that survived grounding; an unsupported opinion moves the level by one step at most. It is ignored when injection is suspected. Animal-only "swept away" messages do not trigger the drowning floor.
 
 ### Deduper
+
 `mergeable(a, b)` ⇔ both have grounded locations ∧ same gazetteer id (or identical normalised free-text place) ∧ compatible hazards (water hazards are compatible with each other) ∧ |Δt| ≤ 180 min ∧ at least one corroborating signal (same headcount **with the same hazard**, same life-threat type, or token Jaccard ≥ 0.35). Headcounts of merged reports take the **maximum**, never the sum, because duplicates describe the same people.
 
 ### Planner
+
 Incidents are walked in priority order. Needs are sorted by life-saving tier, and each is served by the first unit type with stock, sized by `ceil(people / capacity)` and capped at 3 units per suggestion. One multi-role unit can cover several needs. Shortfalls appear as **unmet needs**. Output types use the literals `status: "suggested"` and `autoDispatch: false`.
 
 ### Auditor
+
 - Per report: independent re-grounding, then seven verification reasons; coordinates only from the gazetteer and only for a grounded location.
 - Per queue: no merge involving an unlocated report, no rejected report inside an incident, every suggestion suggestion-only and pointing at a live incident, no coordinates without a gazetteer id. Violations surface as an alert in the UI, and tests assert there are none.
 
 ## 4. Data model (three layers, kept separate)
 
-| Layer | Where | Mutable by |
-|---|---|---|
-| Original message (PII-masked) | `TriagedReport.maskedText` | nobody |
-| AI extraction + evidence + trace | `TriagedReport.extraction`, `.priority`, `.trace` | nobody after audit |
-| Human decision | `reviews[reportId]` (`confirmed` / `edited` / `rejected`) + `AuditLogEntry[]` | operator only |
+| Layer                            | Where                                                                         | Mutable by         |
+| -------------------------------- | ----------------------------------------------------------------------------- | ------------------ |
+| Original message (PII-masked)    | `TriagedReport.maskedText`                                                    | nobody             |
+| AI extraction + evidence + trace | `TriagedReport.extraction`, `.priority`, `.trace`                             | nobody after audit |
+| Human decision                   | `reviews[reportId]` (`confirmed` / `edited` / `rejected`) + `AuditLogEntry[]` | operator only      |
 
 The effective view (`effectiveReport`) overlays the human layer on the AI layer. The map, deduper and planner consume the effective view, so an operator correction propagates everywhere instantly while the original AI output stays inspectable.
 
@@ -126,17 +133,17 @@ Each arrow into a component is validated. Citizen text is never trusted as instr
 
 ## 6. Failure modes
 
-| Failure | Detection | Behaviour | Operator sees |
-|---|---|---|---|
-| No API key | config | rule engine | "Offline rule engine" badge, fallback notice |
-| Gemini timeout (12 s) | AbortController | next model, then rule engine | fallback reason `timeout` |
-| Gemini 4xx/5xx/429 | HTTP status | cascade, then rule engine; breaker counts | `api_error` |
-| 3 consecutive failures | circuit breaker | skip Gemini for 60 s | `circuit_open` |
-| Malformed or schema-invalid JSON, missing ids | JSON.parse / Zod | per-report fallback | `invalid_output` |
-| Hallucinated field | grounding gate + auditor | field → `null`, confidence ≤ 0.5, verification lane | "Unsupported fields removed" |
-| Prompt injection | 13-rule detector | verification lane, model urgency ignored | "Embedded instructions detected" |
-| API unreachable from browser | fetch error / timeout | text kept, retry offered | error alert |
-| localStorage unavailable or corrupted | try/catch + shape guard | in-memory queue | nothing breaks |
+| Failure                                       | Detection                | Behaviour                                           | Operator sees                                |
+| --------------------------------------------- | ------------------------ | --------------------------------------------------- | -------------------------------------------- |
+| No API key                                    | config                   | rule engine                                         | "Offline rule engine" badge, fallback notice |
+| Gemini timeout (12 s)                         | AbortController          | next model, then rule engine                        | fallback reason `timeout`                    |
+| Gemini 4xx/5xx/429                            | HTTP status              | cascade, then rule engine; breaker counts           | `api_error`                                  |
+| 3 consecutive failures                        | circuit breaker          | skip Gemini for 60 s                                | `circuit_open`                               |
+| Malformed or schema-invalid JSON, missing ids | JSON.parse / Zod         | per-report fallback                                 | `invalid_output`                             |
+| Hallucinated field                            | grounding gate + auditor | field → `null`, confidence ≤ 0.5, verification lane | "Unsupported fields removed"                 |
+| Prompt injection                              | 13-rule detector         | verification lane, model urgency ignored            | "Embedded instructions detected"             |
+| API unreachable from browser                  | fetch error / timeout    | text kept, retry offered                            | error alert                                  |
+| localStorage unavailable or corrupted         | try/catch + shape guard  | in-memory queue                                     | nothing breaks                               |
 
 ## 7. Scaling notes (beyond the prototype)
 

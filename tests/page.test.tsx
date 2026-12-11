@@ -91,7 +91,10 @@ describe("Command center end to end", () => {
   });
 
   it("shows an error and keeps the text when the API fails", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "Too many requests" } }), { status: 429 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: { message: "Too many requests" } }), { status: 429 })),
+    );
     render(<HomePage />);
     await userEvent.type(screen.getByLabelText("Citizen message"), "flood at Haldia");
     await userEvent.click(screen.getByRole("button", { name: "Analyze" }));
@@ -112,7 +115,10 @@ describe("Trust panel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
   it("reports load failures", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 500 })),
+    );
     renderWithLocale(<TrustPanel />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load evaluation");
   });
@@ -138,7 +144,10 @@ describe("hooks", () => {
   it("useHealth reports the engine and survives network failure", async () => {
     const { result } = renderHook(() => useHealth());
     await waitFor(() => expect(result.current.engine).toBe("rules"));
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("offline"))),
+    );
     const offline = renderHook(() => useHealth());
     expect(offline.result.current.engine).toBe("unknown");
   });

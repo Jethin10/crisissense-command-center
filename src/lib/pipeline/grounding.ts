@@ -6,7 +6,24 @@ import { containsVerbatim, tokenize } from "@/lib/util/text";
 /** Confidence ceiling applied to any extraction that needed a field stripped. */
 export const UNGROUNDED_CONFIDENCE_CAP = 0.5;
 
-const GENERIC_LOCATION_WORDS = new Set(["village", "gaon", "gram", "para", "road", "near", "the", "area", "district", "block", "ward", "west", "bengal", "india", "town", "city"]);
+const GENERIC_LOCATION_WORDS = new Set([
+  "village",
+  "gaon",
+  "gram",
+  "para",
+  "road",
+  "near",
+  "the",
+  "area",
+  "district",
+  "block",
+  "ward",
+  "west",
+  "bengal",
+  "india",
+  "town",
+  "city",
+]);
 
 export interface GroundingResult {
   extraction: Extraction;

@@ -9,7 +9,7 @@
 > **⚠ Decision-support prototype, not an emergency service.** AI output is advisory. Nothing is ever dispatched automatically. In a real emergency in India call **112** (or 1070 / 108).
 
 **Live demo:** https://crisissense-command-center.vercel.app
-**Built for:** PromptWars × Voyage Hack4Haldia (Hack2Skill). Challenge: *CrisisSense: AI Emergency Triage Command Center*.
+**Built for:** PromptWars × Voyage Hack4Haldia (Hack2Skill). Challenge: _CrisisSense: AI Emergency Triage Command Center_.
 
 During floods and cyclones a control room receives hundreds of raw citizen messages in Hindi, Bengali, English and romanised mixes of all three, with typos, emoji, missing locations, duplicates and the odd prank. CrisisSense turns them into a **ranked, explainable, human-verifiable action queue**:
 
@@ -40,27 +40,27 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 
 ## Requirement coverage
 
-| Level | Requirement | Implementation | Evidence |
-|---|---|---|---|
-| Core | Gemini extracts schema-validated data from single **or bulk** messages: language, location (`null` if absent), people, injuries, resources, urgency, confidence, reason | `extractor@3.1.0` batches up to 8 reports per Gemini call with `responseSchema` structured output, then `LlmBatchSchema` (Zod) re-validates. Every field carries verbatim `evidence`. | `src/lib/pipeline/extractor.ts`, `src/lib/domain/schema.ts`, `tests/pipeline.test.ts` |
-| Core | Priority queue (Critical / High / Medium / Low) with a reason on every card | `prioritizer@2.2.0`: 0-100 score plus named floor rules; `summarizeReasons()` renders “Why this priority” on every card with quoted evidence | `src/lib/pipeline/prioritizer.ts`, `tests/prioritizer.test.ts` |
-| Core | Flag unclear / suspicious / low-confidence reports as **Needs human verification** with Confirm / Edit / Reject | Auditor gate with 7 reason codes (injection, prank, stripped hallucination, missing location, confidence < 60%, unintelligible, Gemini-vs-rules disagreement). Dedicated lane, Zod-validated Edit dialog, C/E/R shortcuts, undo via Restore | `src/lib/pipeline/auditor.ts`, `src/components/queue/*`, `tests/components.test.tsx` |
-| Advanced | Multi-agent pipeline Extractor → Prioritizer → Deduper → Planner → Auditor with modular, versioned prompts | Five agents in `src/lib/pipeline/`, prompt registry with active + deprecated versions and changelogs; every report carries an `agent@version` trace | `src/lib/prompts/registry.ts`, `tests/pipeline.test.ts` |
-| Advanced | Merge duplicates, **never without location evidence** | `deduper@1.3.0` requires grounded location on both reports → same gazetteer id / identical place name → compatible hazard → 180-minute window → one corroborating signal (same headcount and hazard, same life-threat type, or overlapping wording). Text similarity alone never merges. | `src/lib/pipeline/deduper.ts`; eval: **0 unsafe merges** on both splits |
-| Advanced | Team and resource suggestions in priority order, suggestions only | `planner@1.1.0` allocates life-saving tiers first. `status: "suggested"` and `autoDispatch: false` are **literal types**, so auto-dispatch cannot be represented. No dispatch button exists. | `src/lib/pipeline/planner.ts`, `tests/dedup-planner.test.ts` |
-| Advanced | Graceful fallback if the AI API fails | Model cascade → per-call timeout → circuit breaker (3 failures, 60 s) → per-report fallback to a deterministic multilingual engine. The UI states the engine and the fallback reason. | `src/lib/ai/gemini.ts`, `tests/gemini.test.ts` |
-| Bonus | Live dashboard with **Simulate Night** replay | 24-event scripted cyclone night (20:00 to 04:00) replayed through the real API at 1× / 4× / 16× with pause, resume and reset | `src/hooks/useNightReplay.ts`, `src/lib/simulation/nightScript.ts` |
-| Bonus | **Trust panel**: accuracy and hallucination rate on a labelled test set | `/api/eval` runs the real pipeline on 112 labelled cases (dev 60 / held-out 52): accuracy, critical recall and precision, confusion matrix, hallucination rate, fabrication stress test, unsafe merges, PII leaks | `src/lib/eval/*`, `src/components/panels/TrustPanel.tsx` |
-| Bonus | Hindi / Bengali UI | Full EN / हिन्दी / বাংলা dictionaries with a key-parity test; `<html lang>` follows the choice | `src/lib/i18n/*` |
-| Bonus | Voice input | Web Speech API dictation (hi-IN / bn-IN / en-IN). It fills the textbox and never auto-submits. | `src/hooks/useSpeechRecognition.ts` |
-| Bonus | Map that plots **only verified** locations | `verifiedMapPoints()` is the map's only data source: human-confirmed **and** gazetteer-resolved. Accessible table alternative included. | `src/lib/client/mapPoints.ts` |
-| Non-negotiable | Zero hallucination: unknown stays unknown | Evidence gate in the extractor plus an independent auditor re-check. **0 / 370** ungrounded claims; **560 / 560** injected fabrications caught | [EVALUATION.md](EVALUATION.md) |
-| Non-negotiable | No API keys in client code or repo | Key read only server-side (`x-goog-api-key` header, never in URLs or logs), `.env.example` only, CI secret scan | `src/lib/ai/config.ts`, `.github/workflows/ci.yml` |
-| Non-negotiable | Prompt-injection and XSS protection | Injection detector (EN / HI / BN), nonce-delimited untrusted input, model urgency ignored on suspicion, nonce-based CSP, no `dangerouslySetInnerHTML` (lint-enforced) | [SECURITY.md](SECURITY.md) |
-| Non-negotiable | PII masking | Phone (Latin / Bengali / Devanagari digits), email, Aadhaar, PAN masked **before** the model, storage or UI | `src/lib/security/pii.ts` |
-| Non-negotiable | Automated tests | 173 Vitest tests; coverage thresholds enforced in CI | [Testing](#testing) |
-| Non-negotiable | Accessible, mobile-friendly UI | axe-core assertions in tests, WAI-ARIA tabs, focus-trapped dialog, skip link, 44 px targets, responsive 3 → 2 → 1 columns | [Accessibility](#accessibility) |
-| Non-negotiable | Visible decision-support disclaimer | Banner at the top, footer, and in every language | `src/components/layout/DisclaimerBanner.tsx` |
+| Level          | Requirement                                                                                                                                                             | Implementation                                                                                                                                                                                                                                                                           | Evidence                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Core           | Gemini extracts schema-validated data from single **or bulk** messages: language, location (`null` if absent), people, injuries, resources, urgency, confidence, reason | `extractor@3.1.0` batches up to 8 reports per Gemini call with `responseSchema` structured output, then `LlmBatchSchema` (Zod) re-validates. Every field carries verbatim `evidence`.                                                                                                    | `src/lib/pipeline/extractor.ts`, `src/lib/domain/schema.ts`, `tests/pipeline.test.ts` |
+| Core           | Priority queue (Critical / High / Medium / Low) with a reason on every card                                                                                             | `prioritizer@2.2.0`: 0-100 score plus named floor rules; `summarizeReasons()` renders “Why this priority” on every card with quoted evidence                                                                                                                                             | `src/lib/pipeline/prioritizer.ts`, `tests/prioritizer.test.ts`                        |
+| Core           | Flag unclear / suspicious / low-confidence reports as **Needs human verification** with Confirm / Edit / Reject                                                         | Auditor gate with 7 reason codes (injection, prank, stripped hallucination, missing location, confidence < 60%, unintelligible, Gemini-vs-rules disagreement). Dedicated lane, Zod-validated Edit dialog, C/E/R shortcuts, undo via Restore                                              | `src/lib/pipeline/auditor.ts`, `src/components/queue/*`, `tests/components.test.tsx`  |
+| Advanced       | Multi-agent pipeline Extractor → Prioritizer → Deduper → Planner → Auditor with modular, versioned prompts                                                              | Five agents in `src/lib/pipeline/`, prompt registry with active + deprecated versions and changelogs; every report carries an `agent@version` trace                                                                                                                                      | `src/lib/prompts/registry.ts`, `tests/pipeline.test.ts`                               |
+| Advanced       | Merge duplicates, **never without location evidence**                                                                                                                   | `deduper@1.3.0` requires grounded location on both reports → same gazetteer id / identical place name → compatible hazard → 180-minute window → one corroborating signal (same headcount and hazard, same life-threat type, or overlapping wording). Text similarity alone never merges. | `src/lib/pipeline/deduper.ts`; eval: **0 unsafe merges** on both splits               |
+| Advanced       | Team and resource suggestions in priority order, suggestions only                                                                                                       | `planner@1.1.0` allocates life-saving tiers first. `status: "suggested"` and `autoDispatch: false` are **literal types**, so auto-dispatch cannot be represented. No dispatch button exists.                                                                                             | `src/lib/pipeline/planner.ts`, `tests/dedup-planner.test.ts`                          |
+| Advanced       | Graceful fallback if the AI API fails                                                                                                                                   | Model cascade → per-call timeout → circuit breaker (3 failures, 60 s) → per-report fallback to a deterministic multilingual engine. The UI states the engine and the fallback reason.                                                                                                    | `src/lib/ai/gemini.ts`, `tests/gemini.test.ts`                                        |
+| Bonus          | Live dashboard with **Simulate Night** replay                                                                                                                           | 24-event scripted cyclone night (20:00 to 04:00) replayed through the real API at 1× / 4× / 16× with pause, resume and reset                                                                                                                                                             | `src/hooks/useNightReplay.ts`, `src/lib/simulation/nightScript.ts`                    |
+| Bonus          | **Trust panel**: accuracy and hallucination rate on a labelled test set                                                                                                 | `/api/eval` runs the real pipeline on 112 labelled cases (dev 60 / held-out 52): accuracy, critical recall and precision, confusion matrix, hallucination rate, fabrication stress test, unsafe merges, PII leaks                                                                        | `src/lib/eval/*`, `src/components/panels/TrustPanel.tsx`                              |
+| Bonus          | Hindi / Bengali UI                                                                                                                                                      | Full EN / हिन्दी / বাংলা dictionaries with a key-parity test; `<html lang>` follows the choice                                                                                                                                                                                            | `src/lib/i18n/*`                                                                      |
+| Bonus          | Voice input                                                                                                                                                             | Web Speech API dictation (hi-IN / bn-IN / en-IN). It fills the textbox and never auto-submits.                                                                                                                                                                                           | `src/hooks/useSpeechRecognition.ts`                                                   |
+| Bonus          | Map that plots **only verified** locations                                                                                                                              | `verifiedMapPoints()` is the map's only data source: human-confirmed **and** gazetteer-resolved. Accessible table alternative included.                                                                                                                                                  | `src/lib/client/mapPoints.ts`                                                         |
+| Non-negotiable | Zero hallucination: unknown stays unknown                                                                                                                               | Evidence gate in the extractor plus an independent auditor re-check. **0 / 370** ungrounded claims; **560 / 560** injected fabrications caught                                                                                                                                           | [EVALUATION.md](EVALUATION.md)                                                        |
+| Non-negotiable | No API keys in client code or repo                                                                                                                                      | Key read only server-side (`x-goog-api-key` header, never in URLs or logs), `.env.example` only, CI secret scan                                                                                                                                                                          | `src/lib/ai/config.ts`, `.github/workflows/ci.yml`                                    |
+| Non-negotiable | Prompt-injection and XSS protection                                                                                                                                     | Injection detector (EN / HI / BN), nonce-delimited untrusted input, model urgency ignored on suspicion, nonce-based CSP, no `dangerouslySetInnerHTML` (lint-enforced)                                                                                                                    | [SECURITY.md](SECURITY.md)                                                            |
+| Non-negotiable | PII masking                                                                                                                                                             | Phone (Latin / Bengali / Devanagari digits), email, Aadhaar, PAN masked **before** the model, storage or UI                                                                                                                                                                              | `src/lib/security/pii.ts`                                                             |
+| Non-negotiable | Automated tests                                                                                                                                                         | 173 Vitest tests; coverage thresholds enforced in CI                                                                                                                                                                                                                                     | [Testing](#testing)                                                                   |
+| Non-negotiable | Accessible, mobile-friendly UI                                                                                                                                          | axe-core assertions in tests, WAI-ARIA tabs, focus-trapped dialog, skip link, 44 px targets, responsive 3 → 2 → 1 columns                                                                                                                                                                | [Accessibility](#accessibility)                                                       |
+| Non-negotiable | Visible decision-support disclaimer                                                                                                                                     | Banner at the top, footer, and in every language                                                                                                                                                                                                                                         | `src/components/layout/DisclaimerBanner.tsx`                                          |
 
 ---
 
@@ -86,13 +86,13 @@ flowchart LR
 
 **Per-report agents run on the server** (they need the API key). **Queue-level agents run in pure TypeScript** on the whole queue whenever a report arrives or an operator acts, so a confirm or edit re-plans instantly with no round trip. The same pure functions run in the evaluation harness. The full diagram, trust boundaries and failure modes are in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 
-| Agent | Version | Kind | Responsibility |
-|---|---|---|---|
-| Extractor | `extractor@3.1.0` | LLM (Gemini) + deterministic fallback | Structured facts with verbatim evidence; batch of ≤ 8; cached |
-| Prioritizer | `prioritizer@2.2.0` | Deterministic policy | Explainable score; life-safety floor; Gemini can never lower a level, and raises fully only with grounded life-threat quotes (else one step) |
-| Deduper | `deduper@1.3.0` | Deterministic policy | Location-gated merges with corroboration |
-| Planner | `planner@1.1.0` | Deterministic policy | Priority-ordered, suggestion-only resource plan; unmet needs |
-| Auditor | `auditor@2.0.0` | Deterministic policy | Re-grounds every claim, verification gate, map coordinates, queue invariants |
+| Agent       | Version             | Kind                                  | Responsibility                                                                                                                               |
+| ----------- | ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Extractor   | `extractor@3.1.0`   | LLM (Gemini) + deterministic fallback | Structured facts with verbatim evidence; batch of ≤ 8; cached                                                                                |
+| Prioritizer | `prioritizer@2.2.0` | Deterministic policy                  | Explainable score; life-safety floor; Gemini can never lower a level, and raises fully only with grounded life-threat quotes (else one step) |
+| Deduper     | `deduper@1.3.0`     | Deterministic policy                  | Location-gated merges with corroboration                                                                                                     |
+| Planner     | `planner@1.1.0`     | Deterministic policy                  | Priority-ordered, suggestion-only resource plan; unmet needs                                                                                 |
+| Auditor     | `auditor@2.0.0`     | Deterministic policy                  | Re-grounds every claim, verification gate, map coordinates, queue invariants                                                                 |
 
 **Design principle: the LLM proposes, deterministic policy disposes.** Gemini reads messy multilingual text. Ranking, merging, planning and auditing are reproducible code that a prompt-injected message cannot argue with.
 
@@ -120,19 +120,19 @@ The four deterministic agents are versioned the same way as **policy modules** (
 
 Reproduce with `npm run eval` (deterministic engine, no key needed) or `npm run eval:live` (Gemini). Full method, confusion matrices and every failure are in [EVALUATION.md](EVALUATION.md).
 
-| Metric (rule engine, no LLM) | Dev (n = 60) | **Held-out (n = 52)** |
-|---|---|---|
-| Urgency exact accuracy | 95.0% | **75.0%** |
-| Urgency within one level | 98.3% | **90.4%** |
-| Critical recall / precision | 100% / 95.8% | **73.7% / 87.5%** |
-| Location accuracy (null when absent) | 100% | **98.1%** |
-| People-count accuracy | 100% | **94.2%** |
-| Verification recall | 100% | **90.0%** |
-| **Hallucination rate (ungrounded claims in output)** | **0 / 215** | **0 / 155** |
-| Fabricated claims caught by auditor (stress test) | 300 / 300 | **260 / 260** |
-| Unsafe duplicate merges | 0 | **0** |
-| PII leaks in output | 0 | **0** |
-| Rule-engine cost per report (whole split, batched) | ≈ 1 ms | < 0.1 ms |
+| Metric (rule engine, no LLM)                         | Dev (n = 60) | **Held-out (n = 52)** |
+| ---------------------------------------------------- | ------------ | --------------------- |
+| Urgency exact accuracy                               | 95.0%        | **75.0%**             |
+| Urgency within one level                             | 98.3%        | **90.4%**             |
+| Critical recall / precision                          | 100% / 95.8% | **73.7% / 87.5%**     |
+| Location accuracy (null when absent)                 | 100%         | **98.1%**             |
+| People-count accuracy                                | 100%         | **94.2%**             |
+| Verification recall                                  | 100%         | **90.0%**             |
+| **Hallucination rate (ungrounded claims in output)** | **0 / 215**  | **0 / 155**           |
+| Fabricated claims caught by auditor (stress test)    | 300 / 300    | **260 / 260**         |
+| Unsafe duplicate merges                              | 0            | **0**                 |
+| PII leaks in output                                  | 0            | **0**                 |
+| Rule-engine cost per report (whole split, batched)   | ≈ 1 ms       | < 0.1 ms              |
 
 **Live Gemini (measured, partial).** On a free-tier key, provider 503s and 429s meant Gemini served 16 of 52 held-out reports, with the rest falling back per report. Even that mixed run raised held-out urgency accuracy from 75.0% to **82.7%** and critical recall from 73.7% to **89.5%**, with **0 hallucinations**. The first live run also exposed and fixed a real batch-validation bug (placeholder nulls). Details are in [EVALUATION.md §5](EVALUATION.md#5-live-gemini-evaluation). The harness records an `engineMix`, so a live run can never pass off fallback numbers as Gemini numbers.
 
@@ -179,18 +179,18 @@ npm run test:coverage   # 173 tests, thresholds enforced: lines 97, statements 9
 
 Measured: **99.5% lines, 97.8% statements, 97.7% functions, 90.1% branches**.
 
-| Suite | What it proves |
-|---|---|
-| `extraction-rules.test.ts` | Multilingual location (gazetteer, typo, free text, native script), headcount traps (feet, times, packets, phone), injury negation, hazards, threats |
-| `grounding-auditor.test.ts` | Every hallucination type is stripped; verification gate reasons; no coordinates without a grounded location; queue invariants |
-| `auditor-defence.test.ts` | A deliberately faulty extractor is caught by the independent auditor and the report is re-ranked |
-| `prioritizer.test.ts` | Life-safety floor, livestock exception, model can never lower and escalates fully only with grounded evidence, injection ignores model urgency |
-| `dedup-planner.test.ts` | Location-gated merging, no merge without location, time window, hazard compatibility, suggestion-only plan, unmet needs |
-| `gemini.test.ts`, `pipeline.test.ts` | Model cascade, timeout, circuit breaker, cache hits, schema-invalid output fallback, batching, PII masking, prompt registry |
-| `security.test.ts`, `language.test.ts` | Sanitiser, HTML escaping, PII (3 digit scripts), 7 injection variants in 3 languages, pranks, rate limiter, language ID |
-| `api.test.ts` | Route handlers: 200 / 400 / 413 / 415 / 429, no PII echo, nonce CSP differs per request, health hides secrets |
+| Suite                                  | What it proves                                                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extraction-rules.test.ts`             | Multilingual location (gazetteer, typo, free text, native script), headcount traps (feet, times, packets, phone), injury negation, hazards, threats |
+| `grounding-auditor.test.ts`            | Every hallucination type is stripped; verification gate reasons; no coordinates without a grounded location; queue invariants                       |
+| `auditor-defence.test.ts`              | A deliberately faulty extractor is caught by the independent auditor and the report is re-ranked                                                    |
+| `prioritizer.test.ts`                  | Life-safety floor, livestock exception, model can never lower and escalates fully only with grounded evidence, injection ignores model urgency      |
+| `dedup-planner.test.ts`                | Location-gated merging, no merge without location, time window, hazard compatibility, suggestion-only plan, unmet needs                             |
+| `gemini.test.ts`, `pipeline.test.ts`   | Model cascade, timeout, circuit breaker, cache hits, schema-invalid output fallback, batching, PII masking, prompt registry                         |
+| `security.test.ts`, `language.test.ts` | Sanitiser, HTML escaping, PII (3 digit scripts), 7 injection variants in 3 languages, pranks, rate limiter, language ID                             |
+| `api.test.ts`                          | Route handlers: 200 / 400 / 413 / 415 / 429, no PII echo, nonce CSP differs per request, health hides secrets                                       |
 | `components.test.tsx`, `page.test.tsx` | UI behaviour + **axe-core zero violations**; full flow through the **real route handlers**: triage → confirm → map → plan → audit log → persistence |
-| `eval.test.ts` | **Regression gate**: held-out hallucinations = 0, fabrication catch = 100%, unsafe merges = 0, accuracy floors |
+| `eval.test.ts`                         | **Regression gate**: held-out hallucinations = 0, fabrication catch = 100%, unsafe merges = 0, accuracy floors                                      |
 
 CI (`.github/workflows/ci.yml`) runs audit → lint (`--max-warnings=0`) → typecheck → tests with coverage → eval → secret scan → build on every push and PR.
 
@@ -198,15 +198,15 @@ CI (`.github/workflows/ci.yml`) runs audit → lint (`--max-warnings=0`) → typ
 
 ## Tools used
 
-| Area | Tools |
-|---|---|
-| Framework | Next.js 15 (App Router, middleware), React 19, TypeScript 5.9 (`strict`, `noUncheckedIndexedAccess`) |
-| AI | Google Gemini API (`gemini-3.5-flash-lite`, then `gemini-flash-lite-latest`) with structured JSON output, via REST `fetch` (no SDK weight). Lite models chosen after measuring about 2 s per call against 15 to 40 s for full Flash. |
-| Validation | Zod 4: one schema module for LLM output, API I/O, operator edits and persisted state |
-| UI | Hand-written CSS design tokens (light / dark), Leaflet + OpenStreetMap (dynamic import), Web Speech API |
-| Quality | Vitest 4, Testing Library, axe-core, V8 coverage, ESLint (next/core-web-vitals + typescript), GitHub Actions |
-| Hosting | Vercel |
-| Development | Built with Claude Code (Anthropic) as the AI pair-programmer during the PromptWars sprint |
+| Area        | Tools                                                                                                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework   | Next.js 15 (App Router, middleware), React 19, TypeScript 5.9 (`strict`, `noUncheckedIndexedAccess`)                                                                                                                                 |
+| AI          | Google Gemini API (`gemini-3.5-flash-lite`, then `gemini-flash-lite-latest`) with structured JSON output, via REST `fetch` (no SDK weight). Lite models chosen after measuring about 2 s per call against 15 to 40 s for full Flash. |
+| Validation  | Zod 4: one schema module for LLM output, API I/O, operator edits and persisted state                                                                                                                                                 |
+| UI          | Hand-written CSS design tokens (light / dark), Leaflet + OpenStreetMap (dynamic import), Web Speech API                                                                                                                              |
+| Quality     | Vitest 4, Testing Library, axe-core, V8 coverage, ESLint (next/core-web-vitals + typescript), GitHub Actions                                                                                                                         |
+| Hosting     | Vercel                                                                                                                                                                                                                               |
+| Development | Built with Claude Code (Anthropic) as the AI pair-programmer during the PromptWars sprint                                                                                                                                            |
 
 ## Run it locally
 
@@ -218,12 +218,12 @@ npm run check                # lint + typecheck + coverage + build
 npm run eval                 # writes eval/results.json
 ```
 
-| Variable | Purpose |
-|---|---|
-| `GEMINI_API_KEY` | Server-only Gemini key (shorter than 20 characters counts as unset) |
-| `GEMINI_MODELS` | Comma-separated cascade, default `gemini-3.5-flash-lite,gemini-flash-lite-latest` |
-| `GEMINI_TIMEOUT_MS` | Per-call timeout (1,000 to 60,000 ms, default 12,000) |
-| `FORCE_RULES_ENGINE` | `true` forces the offline engine (drill mode) |
+| Variable             | Purpose                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`     | Server-only Gemini key (shorter than 20 characters counts as unset)               |
+| `GEMINI_MODELS`      | Comma-separated cascade, default `gemini-3.5-flash-lite,gemini-flash-lite-latest` |
+| `GEMINI_TIMEOUT_MS`  | Per-call timeout (1,000 to 60,000 ms, default 12,000)                             |
+| `FORCE_RULES_ENGINE` | `true` forces the offline engine (drill mode)                                     |
 
 ## Project structure
 
@@ -250,4 +250,4 @@ scripts/eval.ts        reproducible evaluation CLI
 
 ---
 
-*CrisisSense is a hackathon prototype. Gazetteer coordinates are approximate locality centroids and the unit inventory is illustrative. Do not use it for real dispatch.*
+_CrisisSense is a hackathon prototype. Gazetteer coordinates are approximate locality centroids and the unit inventory is illustrative. Do not use it for real dispatch._

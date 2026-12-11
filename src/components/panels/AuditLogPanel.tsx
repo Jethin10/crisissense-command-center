@@ -9,12 +9,12 @@ export function AuditLogPanel({ log }: { log: readonly AuditLogEntry[] }) {
   return (
     <div role="log" aria-live="polite" aria-label="Audit log">
       <ol className="audit-log">
-      {log.map((entry) => (
-        <li key={entry.id}>
-          <time dateTime={entry.at}>{new Date(entry.at).toLocaleTimeString()}</time> <span className={`actor actor-${entry.actor}`}>{entry.actor}</span>{" "}
-          <strong>{entry.action}</strong> <code>{entry.reportId}</code> {entry.detail}
-        </li>
-      ))}
+        {log.map((entry) => (
+          <li key={entry.id}>
+            <time dateTime={entry.at}>{new Date(entry.at).toLocaleTimeString()}</time> <span className={`actor actor-${entry.actor}`}>{entry.actor}</span>{" "}
+            <strong>{entry.action}</strong> <code>{entry.reportId}</code> {entry.detail}
+          </li>
+        ))}
       </ol>
     </div>
   );

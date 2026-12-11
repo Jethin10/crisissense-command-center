@@ -50,7 +50,10 @@ export function auditReport(input: ReportAuditInput): ReportAuditResult {
     reasons.push({ code: "prompt_injection", detail: `Embedded instructions detected (${input.security.injectionSignals.join(", ")})` });
   }
   if (input.security.prankSuspected || extraction.possiblePrank) {
-    reasons.push({ code: "possible_prank", detail: `Prank-like content${input.security.prankSignals.length ? ` (${input.security.prankSignals.join(", ")})` : ""}` });
+    reasons.push({
+      code: "possible_prank",
+      detail: `Prank-like content${input.security.prankSignals.length ? ` (${input.security.prankSignals.join(", ")})` : ""}`,
+    });
   }
   if (strippedFields.length > 0) {
     reasons.push({ code: "hallucination_stripped", detail: `Unsupported fields removed: ${strippedFields.join(", ")}` });
@@ -59,7 +62,10 @@ export function auditReport(input: ReportAuditInput): ReportAuditResult {
     reasons.push({ code: "missing_location", detail: "No location stated: call back before acting" });
   }
   if (extraction.confidence < VERIFICATION_CONFIDENCE_THRESHOLD) {
-    reasons.push({ code: "low_confidence", detail: `Confidence ${Math.round(extraction.confidence * 100)}% is below ${VERIFICATION_CONFIDENCE_THRESHOLD * 100}%` });
+    reasons.push({
+      code: "low_confidence",
+      detail: `Confidence ${Math.round(extraction.confidence * 100)}% is below ${VERIFICATION_CONFIDENCE_THRESHOLD * 100}%`,
+    });
   }
   if (isUnintelligible(extraction, input.text)) {
     reasons.push({ code: "unintelligible", detail: "Too little actionable content to triage" });
@@ -93,7 +99,12 @@ export interface QueueAuditResult {
  * Auditor agent (queue level): merges, plans and map data must satisfy safety invariants.
  * Violations are reported loudly; the UI shows them and tests assert there are none.
  */
-export function auditQueue(incidents: readonly Incident[], plan: ResourcePlan, reports: ReadonlyMap<string, TriagedReport>, rejected: ReadonlySet<string>): QueueAuditResult {
+export function auditQueue(
+  incidents: readonly Incident[],
+  plan: ResourcePlan,
+  reports: ReadonlyMap<string, TriagedReport>,
+  rejected: ReadonlySet<string>,
+): QueueAuditResult {
   const violations: string[] = [];
   let checks = 0;
   for (const incident of incidents) {

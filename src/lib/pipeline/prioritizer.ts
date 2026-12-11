@@ -124,7 +124,8 @@ const FLOOR_RULES: readonly FloorRule[] = [
   },
   {
     level: "critical",
-    applies: (ctx, ids) => ids.has("missing_person") && (WATER_HAZARDS.has(ctx.extraction.hazard) || ctx.extraction.resourcesNeeded.some((n) => n.type === "rescue_boat")),
+    applies: (ctx, ids) =>
+      ids.has("missing_person") && (WATER_HAZARDS.has(ctx.extraction.hazard) || ctx.extraction.resourcesNeeded.some((n) => n.type === "rescue_boat")),
     why: () => "life-safety floor: person missing in water or storm",
   },
   {

@@ -51,7 +51,10 @@ export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const channel: Channel = mode === "csv" ? "csv" : mode === "bulk" ? "bulk" : voiceUsed ? "voice" : "text";
-    const ok = await onSubmit(pending.map((message) => ({ text: message })), channel);
+    const ok = await onSubmit(
+      pending.map((message) => ({ text: message })),
+      channel,
+    );
     if (ok) {
       setText("");
       setCsvMessages([]);

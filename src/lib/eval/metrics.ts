@@ -28,7 +28,10 @@ export function withinOne(a: Priority, b: Priority): boolean {
 }
 
 export function emptyConfusion(): Record<Priority, Record<Priority, number>> {
-  return Object.fromEntries(PRIORITIES.map((row) => [row, Object.fromEntries(PRIORITIES.map((col) => [col, 0]))])) as Record<Priority, Record<Priority, number>>;
+  return Object.fromEntries(PRIORITIES.map((row) => [row, Object.fromEntries(PRIORITIES.map((col) => [col, 0]))])) as Record<
+    Priority,
+    Record<Priority, number>
+  >;
 }
 
 /** Counts every non-null claim and how many are not supported verbatim by the source. */
@@ -40,7 +43,8 @@ export function countUngrounded(extraction: Extraction, source: string): { claim
     if (!ok) ungrounded += 1;
   };
   if (extraction.location) check(containsVerbatim(source, extraction.location.evidence));
-  if (extraction.peopleCount) check(containsVerbatim(source, extraction.peopleCount.evidence) && evidenceContainsNumber(extraction.peopleCount.evidence, extraction.peopleCount.value));
+  if (extraction.peopleCount)
+    check(containsVerbatim(source, extraction.peopleCount.evidence) && evidenceContainsNumber(extraction.peopleCount.evidence, extraction.peopleCount.value));
   if (extraction.injuries.status !== "unknown") check(Boolean(extraction.injuries.evidence && containsVerbatim(source, extraction.injuries.evidence)));
   for (const need of extraction.resourcesNeeded) check(containsVerbatim(source, need.evidence));
   for (const quote of extraction.lifeThreatEvidence) check(containsVerbatim(source, quote));

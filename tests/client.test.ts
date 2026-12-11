@@ -75,7 +75,10 @@ describe("storage helpers", () => {
 describe("queueReducer and verified map", () => {
   it("ingests, reviews, edits, rejects, restores and logs every human decision", async () => {
     const report = await triageOne("Sutahata mein 5 log phase hue hain");
-    const response: TriageResponse = { reports: [report], meta: { engine: "rules", model: null, fallbackReason: null, promptVersions: {} as TriageResponse["meta"]["promptVersions"], latencyMs: 1, cacheHits: 0 } };
+    const response: TriageResponse = {
+      reports: [report],
+      meta: { engine: "rules", model: null, fallbackReason: null, promptVersions: {} as TriageResponse["meta"]["promptVersions"], latencyMs: 1, cacheHits: 0 },
+    };
     let state = queueReducer(INITIAL_QUEUE, { type: "ingest", response, at: "t0" });
     state = queueReducer(state, { type: "ingest", response, at: "t1" });
     expect(state.reports).toHaveLength(1);
@@ -135,19 +138,34 @@ describe("night script", () => {
 describe("postTriage", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("returns the parsed response", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ reports: [], meta: {} }))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ reports: [], meta: {} }))),
+    );
     await expect(postTriage([{ text: "x" }], "text")).resolves.toEqual({ reports: [], meta: {} });
   });
   it("surfaces API error messages, network errors and timeouts as ApiRequestError", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "slow down" } }), { status: 429 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: { message: "slow down" } }), { status: 429 })),
+    );
     await expect(postTriage([{ text: "x" }], "text")).rejects.toMatchObject({ message: "slow down", status: 429 });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 500 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("nope", { status: 500 })),
+    );
     await expect(postTriage([{ text: "x" }], "text")).rejects.toMatchObject({ message: "HTTP 500" });
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("offline"))),
+    );
     await expect(postTriage([{ text: "x" }], "text")).rejects.toBeInstanceOf(ApiRequestError);
     vi.stubGlobal(
       "fetch",
-      vi.fn((_url: string, init: RequestInit) => new Promise((_r, reject) => init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("a"), { name: "AbortError" }))))),
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_r, reject) => init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("a"), { name: "AbortError" })))),
+      ),
     );
     await expect(postTriage([{ text: "x" }], "text", 10)).rejects.toMatchObject({ message: "timed out" });
   });
