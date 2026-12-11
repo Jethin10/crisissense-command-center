@@ -1,0 +1,142 @@
+import { createHash, randomBytes } from "node:crypto";
+import { LlmBatchSchema, type Extraction } from "@/lib/domain/schema";
+import type { Engine, FallbackReason } from "@/lib/domain/types";
+import { LruCache } from "@/lib/ai/cache";
+import type { CircuitBreaker } from "@/lib/ai/circuitBreaker";
+import type { GeminiConfig } from "@/lib/ai/config";
+import { generateStructured, type FetchLike } from "@/lib/ai/gemini";
+import { GEMINI_BATCH_RESPONSE_SCHEMA } from "@/lib/ai/responseSchema";
+import { resolveLocation } from "@/lib/knowledge/gazetteer";
+import { ACTIVE_EXTRACTOR_PROMPT, buildExtractorUserPrompt } from "@/lib/prompts/extractor";
+import { groundExtraction } from "./grounding";
+import { extractWithRules } from "./rules";
+
+export const GEMINI_BATCH_SIZE = 8;
+
+export interface ExtractorInput {
+  id: string;
+  /** Sanitised, PII-masked text. */
+  text: string;
+}
+
+export interface ExtractorOutput {
+  extraction: Extraction;
+  /** Shadow extraction from the rule engine, used by the auditor for cross-checking. */
+  rulesExtraction: Extraction;
+  engine: Engine;
+  model: string | null;
+  stripped: string[];
+  gazetteerId: string | null;
+}
+
+export interface ExtractorDeps {
+  config: GeminiConfig;
+  fetchImpl?: FetchLike;
+  breaker?: CircuitBreaker;
+  cache?: LruCache<{ extraction: Extraction; model: string }>;
+}
+
+export interface ExtractorBatchResult {
+  outputs: Map<string, ExtractorOutput>;
+  engine: Engine;
+  model: string | null;
+  fallbackReason: FallbackReason | null;
+  cacheHits: number;
+}
+
+/** Per-instance cache of validated model output; key includes prompt version and model list. */
+export const sharedExtractionCache = new LruCache<{ extraction: Extraction; model: string }>(500, 60 * 60 * 1000);
+
+function cacheKey(text: string, config: GeminiConfig): string {
+  return createHash("sha256").update(`${ACTIVE_EXTRACTOR_PROMPT.version}|${config.models.join(",")}|${text}`).digest("hex");
+}
+
+function fromGemini(input: ExtractorInput, extraction: Extraction, model: string): ExtractorOutput {
+  const grounded = groundExtraction(extraction, input.text);
+  const rules = extractWithRules(input.text);
+  const location = grounded.extraction.location;
+  return {
+    extraction: grounded.extraction,
+    rulesExtraction: rules.extraction,
+    engine: "gemini",
+    model,
+    stripped: grounded.stripped,
+    gazetteerId: location ? (resolveLocation(location.value)?.id ?? resolveLocation(location.evidence)?.id ?? null) : null,
+  };
+}
+
+function fromRules(input: ExtractorInput): ExtractorOutput {
+  const rules = extractWithRules(input.text);
+  const grounded = groundExtraction(rules.extraction, input.text);
+  return {
+    extraction: grounded.extraction,
+    rulesExtraction: rules.extraction,
+    engine: "rules",
+    model: null,
+    stripped: grounded.stripped,
+    gazetteerId: grounded.extraction.location ? rules.gazetteerId : null,
+  };
+}
+
+function chunk<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+/**
+ * Extractor agent. Batches reports to Gemini (structured output + Zod), caches validated results,
+ * and falls back per report to the deterministic engine on any failure. Output is always grounded.
+ */
+export async function extractBatch(inputs: readonly ExtractorInput[], deps: ExtractorDeps): Promise<ExtractorBatchResult> {
+  const cache = deps.cache ?? sharedExtractionCache;
+  const outputs = new Map<string, ExtractorOutput>();
+  let cacheHits = 0;
+  let fallbackReason: FallbackReason | null = null;
+  let model: string | null = null;
+
+  const pending: ExtractorInput[] = [];
+  for (const input of inputs) {
+    const cached = deps.config.apiKey && !deps.config.forceRules ? cache.get(cacheKey(input.text, deps.config)) : undefined;
+    if (cached) {
+      cacheHits += 1;
+      model = cached.model;
+      outputs.set(input.id, fromGemini(input, cached.extraction, cached.model));
+    } else {
+      pending.push(input);
+    }
+  }
+
+  for (const group of chunk(pending, GEMINI_BATCH_SIZE)) {
+    const nonce = randomBytes(8).toString("hex");
+    const result = await generateStructured({
+      config: deps.config,
+      systemInstruction: ACTIVE_EXTRACTOR_PROMPT.text,
+      userPrompt: buildExtractorUserPrompt(group, nonce),
+      responseSchema: GEMINI_BATCH_RESPONSE_SCHEMA,
+      fetchImpl: deps.fetchImpl,
+      breaker: deps.breaker,
+    });
+
+    const parsed = result.ok ? LlmBatchSchema.safeParse(result.data) : null;
+    if (!result.ok) fallbackReason = result.reason;
+    else if (!parsed?.success) fallbackReason = "invalid_output";
+
+    const byId = new Map(parsed?.success ? parsed.data.results.map((item) => [item.id, item]) : []);
+    for (const input of group) {
+      const item = byId.get(input.id);
+      if (result.ok && item) {
+        const { id: _id, ...extraction } = item;
+        model = result.model;
+        cache.set(cacheKey(input.text, deps.config), { extraction, model: result.model });
+        outputs.set(input.id, fromGemini(input, extraction, result.model));
+      } else {
+        if (result.ok && parsed?.success) fallbackReason = "invalid_output";
+        outputs.set(input.id, fromRules(input));
+      }
+    }
+  }
+
+  const engine: Engine = [...outputs.values()].some((output) => output.engine === "gemini") ? "gemini" : "rules";
+  return { outputs, engine, model: engine === "gemini" ? model : null, fallbackReason, cacheHits };
+}

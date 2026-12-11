@@ -1,0 +1,10 @@
+{
+  "name": "CrisisSense Command",
+  "short_name": "CrisisSense",
+  "description": "AI emergency triage decision-support prototype",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101318",
+  "theme_color": "#b3261e",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
