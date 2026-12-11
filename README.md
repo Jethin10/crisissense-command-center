@@ -43,7 +43,7 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 | Level | Requirement | Implementation | Evidence |
 |---|---|---|---|
 | Core | Gemini extracts schema-validated data from single **or bulk** messages: language, location (`null` if absent), people, injuries, resources, urgency, confidence, reason | `extractor@3.1.0` batches up to 8 reports per Gemini call with `responseSchema` structured output, then `LlmBatchSchema` (Zod) re-validates. Every field carries verbatim `evidence`. | `src/lib/pipeline/extractor.ts`, `src/lib/domain/schema.ts`, `tests/pipeline.test.ts` |
-| Core | Priority queue (Critical / High / Medium / Low) with a reason on every card | `prioritizer@2.1.0`: 0-100 score plus named floor rules; `summarizeReasons()` renders “Why this priority” on every card with quoted evidence | `src/lib/pipeline/prioritizer.ts`, `tests/prioritizer.test.ts` |
+| Core | Priority queue (Critical / High / Medium / Low) with a reason on every card | `prioritizer@2.2.0`: 0-100 score plus named floor rules; `summarizeReasons()` renders “Why this priority” on every card with quoted evidence | `src/lib/pipeline/prioritizer.ts`, `tests/prioritizer.test.ts` |
 | Core | Flag unclear / suspicious / low-confidence reports as **Needs human verification** with Confirm / Edit / Reject | Auditor gate with 7 reason codes (injection, prank, stripped hallucination, missing location, confidence < 60%, unintelligible, Gemini-vs-rules disagreement). Dedicated lane, Zod-validated Edit dialog, C/E/R shortcuts, undo via Restore | `src/lib/pipeline/auditor.ts`, `src/components/queue/*`, `tests/components.test.tsx` |
 | Advanced | Multi-agent pipeline Extractor → Prioritizer → Deduper → Planner → Auditor with modular, versioned prompts | Five agents in `src/lib/pipeline/`, prompt registry with active + deprecated versions and changelogs; every report carries an `agent@version` trace | `src/lib/prompts/registry.ts`, `tests/pipeline.test.ts` |
 | Advanced | Merge duplicates, **never without location evidence** | `deduper@1.2.0` requires grounded location on both reports → same gazetteer id / identical place name → compatible hazard → 180-minute window → one corroborating signal. Text similarity alone never merges. | `src/lib/pipeline/deduper.ts`; eval: **0 unsafe merges** on both splits |
@@ -89,7 +89,7 @@ flowchart LR
 | Agent | Version | Kind | Responsibility |
 |---|---|---|---|
 | Extractor | `extractor@3.1.0` | LLM (Gemini) + deterministic fallback | Structured facts with verbatim evidence; batch of ≤ 8; cached |
-| Prioritizer | `prioritizer@2.1.0` | Deterministic policy | Explainable score; life-safety floor; model may raise one level, never lower |
+| Prioritizer | `prioritizer@2.2.0` | Deterministic policy | Explainable score; life-safety floor; Gemini can never lower a level, and raises fully only with grounded life-threat quotes (else one step) |
 | Deduper | `deduper@1.2.0` | Deterministic policy | Location-gated merges with corroboration |
 | Planner | `planner@1.1.0` | Deterministic policy | Priority-ordered, suggestion-only resource plan; unmet needs |
 | Auditor | `auditor@2.0.0` | Deterministic policy | Re-grounds every claim, verification gate, map coordinates, queue invariants |
@@ -132,7 +132,9 @@ Reproduce with `npm run eval` (deterministic engine, no key needed) or `npm run 
 | Fabricated claims caught by auditor (stress test) | 300 / 300 | **260 / 260** |
 | Unsafe duplicate merges | 0 | **0** |
 | PII leaks in output | 0 | **0** |
-| Latency per report (p50 / p95) | 0.1 / 2.1 ms | 0.1 / 0.3 ms |
+| Rule-engine cost per report (whole split, batched) | ≈ 1 ms | < 0.1 ms |
+
+**Live Gemini.** A spot check of the extractor on four of the hardest paraphrases returned grounded, correct output: Gemini rated the live wire in water (`current er taar jole pore ache`) and the capsized boat Critical, both cases the rule engine misses. A full 112-case live run is reproducible with `npm run eval:live`. The attempt on 11 Dec 2026 exhausted the free-tier key's quota partway, and the rule engine took over transparently. The harness now batches 8 reports per call (14 calls instead of 112) and reports an `engineMix`, so a live run can never pass off fallback numbers as Gemini numbers.
 
 The rule engine was tuned on **dev only**. Held-out was written before tuning and never edited to pass, so the dev-to-held-out gap is reported as is. That engine is the **floor** when Gemini is down. The safety metrics (hallucination, fabrication catch rate, unsafe merges, PII) hold at their ideal values on both splits because they are enforced by construction, not learned.
 
@@ -162,10 +164,10 @@ Summary (full threat model in [SECURITY.md](SECURITY.md)):
 
 ## Efficiency
 
-- **Batching**: up to 8 reports per Gemini call instead of one call each.
+- **Batching + parallelism**: up to 8 reports per Gemini call, with 4 calls in flight. A 50-message paste takes 2 round trips instead of 50.
 - **Caching**: an LRU cache (500 entries, 1 h) of validated model output keyed by SHA-256 of prompt version, model list and masked text. Repeat and duplicate messages cost no tokens.
 - **Circuit breaker**: after 3 consecutive failures the server stops paying timeouts for 60 s.
-- **Cheap path first**: the deterministic engine runs in about 0.1 ms per report (p50), and the eval endpoint is memoised and CDN-cached (`s-maxage=3600`).
+- **Cheap path first**: the deterministic engine costs about 1 ms per report or less, and the eval endpoint is memoised and CDN-cached (`s-maxage=3600`).
 - **Bundle**: first-load JS is **155 kB** (route 51 kB). Leaflet is code-split with `next/dynamic` and loads only when the map tab opens. System fonts mean zero font bytes, and production source maps are off.
 - **Queue agents are pure** and memoised (`useMemo`), so operator actions never hit the network.
 
@@ -182,7 +184,7 @@ Measured: **99.5% lines, 97.8% statements, 97.7% functions, 90.1% branches**.
 | `extraction-rules.test.ts` | Multilingual location (gazetteer, typo, free text, native script), headcount traps (feet, times, packets, phone), injury negation, hazards, threats |
 | `grounding-auditor.test.ts` | Every hallucination type is stripped; verification gate reasons; no coordinates without a grounded location; queue invariants |
 | `auditor-defence.test.ts` | A deliberately faulty extractor is caught by the independent auditor and the report is re-ranked |
-| `prioritizer.test.ts` | Life-safety floor, livestock exception, model can raise one level but never lower, injection ignores model urgency |
+| `prioritizer.test.ts` | Life-safety floor, livestock exception, model can never lower and escalates fully only with grounded evidence, injection ignores model urgency |
 | `dedup-planner.test.ts` | Location-gated merging, no merge without location, time window, hazard compatibility, suggestion-only plan, unmet needs |
 | `gemini.test.ts`, `pipeline.test.ts` | Model cascade, timeout, circuit breaker, cache hits, schema-invalid output fallback, batching, PII masking, prompt registry |
 | `security.test.ts`, `language.test.ts` | Sanitiser, HTML escaping, PII (3 digit scripts), 7 injection variants in 3 languages, pranks, rate limiter, language ID |
@@ -199,7 +201,7 @@ CI (`.github/workflows/ci.yml`) runs audit → lint (`--max-warnings=0`) → typ
 | Area | Tools |
 |---|---|
 | Framework | Next.js 15 (App Router, middleware), React 19, TypeScript 5.9 (`strict`, `noUncheckedIndexedAccess`) |
-| AI | Google Gemini API (`gemini-2.5-flash`, then `gemini-2.5-flash-lite`) with structured JSON output, via REST `fetch` (no SDK weight) |
+| AI | Google Gemini API (`gemini-3.5-flash-lite`, then `gemini-flash-lite-latest`) with structured JSON output, via REST `fetch` (no SDK weight). Lite models chosen after measuring about 2 s per call against 15 to 40 s for full Flash. |
 | Validation | Zod 4: one schema module for LLM output, API I/O, operator edits and persisted state |
 | UI | Hand-written CSS design tokens (light / dark), Leaflet + OpenStreetMap (dynamic import), Web Speech API |
 | Quality | Vitest 4, Testing Library, axe-core, V8 coverage, ESLint (next/core-web-vitals + typescript), GitHub Actions |
@@ -219,7 +221,7 @@ npm run eval                 # writes eval/results.json
 | Variable | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Server-only Gemini key (shorter than 20 characters counts as unset) |
-| `GEMINI_MODELS` | Comma-separated cascade, default `gemini-2.5-flash,gemini-2.5-flash-lite` |
+| `GEMINI_MODELS` | Comma-separated cascade, default `gemini-3.5-flash-lite,gemini-flash-lite-latest` |
 | `GEMINI_TIMEOUT_MS` | Per-call timeout (1,000 to 60,000 ms, default 12,000) |
 | `FORCE_RULES_ENGINE` | `true` forces the offline engine (drill mode) |
 

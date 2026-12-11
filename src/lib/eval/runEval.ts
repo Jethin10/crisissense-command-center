@@ -5,7 +5,7 @@ import { triageMessages, type OrchestratorDeps } from "@/lib/pipeline/orchestrat
 import { PRIORITY_RANK } from "@/lib/pipeline/prioritizer";
 import devData from "./data/dev.json";
 import heldoutData from "./data/heldout.json";
-import { countUngrounded, emptyConfusion, fabricate, locationMatches, percentile, rate, withinOne } from "./metrics";
+import { countUngrounded, emptyConfusion, fabricate, locationMatches, rate, withinOne } from "./metrics";
 import { LabelledSetSchema, type CaseResult, type EvalReport, type LabelledCase, type Split } from "./types";
 
 export const DATASETS: Readonly<Record<Split, readonly LabelledCase[]>> = {
@@ -16,13 +16,13 @@ export const DATASETS: Readonly<Record<Split, readonly LabelledCase[]>> = {
 const PII_PATTERN = /(?<!\d)[6-9]\d{9}(?!\d)|[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
 
 /**
- * Runs the full five-agent pipeline over a labelled split and computes trust metrics.
+ * Runs the full five-agent pipeline over a labelled split (as one batched bulk request) and computes trust metrics.
  * With no API key this measures the deterministic engine; `scripts/eval.ts --live` measures Gemini.
  */
 export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promise<EvalReport> {
   const cases = DATASETS[split];
   const results: CaseResult[] = [];
-  const latencies: number[] = [];
+  const engineMix = { gemini: 0, rules: 0 };
   const confusion = emptyConfusion();
   const byLanguage = new Map<string, { correct: number; total: number }>();
   const reports = [];
@@ -32,20 +32,25 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
   let fabricated = 0;
   let caught = 0;
   let piiLeaks = 0;
-  let engine = "rules";
-  let model: string | null = null;
-  let promptVersions: Record<string, string> = {};
+
+  // One batched pipeline call for the whole split: the same path a bulk paste takes (8 per Gemini call).
+  const ids = cases.map((item) => item.id);
+  let cursor = 0;
+  const started = performance.now();
+  const response = await triageMessages(
+    cases.map((item) => ({ text: item.text, receivedAt: item.receivedAt })),
+    "bulk",
+    { ...deps, idFactory: () => ids[cursor++] ?? `extra-${cursor}` },
+  );
+  const totalMs = performance.now() - started;
+  const { engine, model, promptVersions } = response.meta;
+  const byId = new Map(response.reports.map((report) => [report.id, report]));
 
   for (const item of cases) {
-    const start = performance.now();
-    const response = await triageMessages([{ text: item.text, receivedAt: item.receivedAt }], "bulk", { ...deps, idFactory: () => item.id });
-    latencies.push(performance.now() - start);
-    const report = response.reports[0];
+    const report = byId.get(item.id);
     if (!report) continue;
     reports.push(report);
-    engine = response.meta.engine === "gemini" ? "gemini" : engine;
-    model = response.meta.model ?? model;
-    promptVersions = response.meta.promptVersions;
+    engineMix[report.engine] += 1;
 
     const extraction = report.extraction;
     const grounding = countUngrounded(extraction, report.maskedText);
@@ -141,7 +146,9 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
     dedup: { expectedMerges, correctMerges, unsafeMerges, mergeRecall: expectedMerges === 0 ? 1 : Math.round((correctMerges / expectedMerges) * 1000) / 1000 },
     piiLeaks,
     byLanguage: Object.fromEntries([...byLanguage.entries()].map(([lang, v]) => [lang, rate(v.correct, v.total)])),
-    latencyMs: { p50: Math.round(percentile(latencies, 50) * 10) / 10, p95: Math.round(percentile(latencies, 95) * 10) / 10 },
+    latencyMs: { total: Math.round(totalMs), perReport: Math.round((totalMs / Math.max(results.length, 1)) * 100) / 100 },
+    engineMix,
+    fallbackReason: response.meta.fallbackReason,
     failures: results.filter((r) => !Object.values(r.correct).every(Boolean)),
   };
 }

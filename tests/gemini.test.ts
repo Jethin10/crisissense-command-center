@@ -39,6 +39,7 @@ describe("generateStructured", () => {
   });
   it("reports typed failure reasons", async () => {
     await expect(request(vi.fn<FetchLike>(async () => new Response("", { status: 500 })))).resolves.toMatchObject({ ok: false, reason: "api_error" });
+    await expect(request(vi.fn<FetchLike>(async () => new Response("", { status: 429 })))).resolves.toMatchObject({ ok: false, reason: "rate_limited" });
     await expect(request(vi.fn<FetchLike>(async () => new Response(JSON.stringify({ candidates: [] }))))).resolves.toMatchObject({ reason: "invalid_output" });
     await expect(
       request(vi.fn<FetchLike>(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{oops" }] } }] })))),

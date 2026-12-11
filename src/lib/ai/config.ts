@@ -5,7 +5,8 @@ export interface GeminiConfig {
   forceRules: boolean;
 }
 
-export const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"] as const;
+/** Fast "lite" models first: triage needs answers in seconds (measured ~2 s per call vs 15-40 s for full Flash). */
+export const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"] as const;
 const MODEL_NAME = /^[a-z0-9][a-z0-9.\-]{2,60}$/;
 
 /** Reads server-only configuration. Keys shorter than 20 characters are treated as unset. */

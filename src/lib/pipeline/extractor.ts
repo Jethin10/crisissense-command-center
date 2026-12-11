@@ -12,6 +12,8 @@ import { groundExtraction } from "./grounding";
 import { extractWithRules } from "./rules";
 
 export const GEMINI_BATCH_SIZE = 8;
+/** Batches sent to Gemini at once: a 50-message paste is ~2 round trips instead of 7. */
+export const GEMINI_CONCURRENCY = 4;
 
 export interface ExtractorInput {
   id: string;
@@ -78,6 +80,21 @@ function fromRules(input: ExtractorInput): ExtractorOutput {
   };
 }
 
+/** Runs `task` over `items` with at most `limit` in flight, preserving input order in the result. */
+export async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await task(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
@@ -85,7 +102,7 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 }
 
 /**
- * Extractor agent. Batches reports to Gemini (structured output + Zod), caches validated results,
+ * Extractor agent. Batches reports to Gemini (structured output + Zod), sends batches in parallel, caches validated results,
  * and falls back per report to the deterministic engine on any failure. Output is always grounded.
  */
 export async function extractBatch(inputs: readonly ExtractorInput[], deps: ExtractorDeps): Promise<ExtractorBatchResult> {
@@ -107,17 +124,20 @@ export async function extractBatch(inputs: readonly ExtractorInput[], deps: Extr
     }
   }
 
-  for (const group of chunk(pending, GEMINI_BATCH_SIZE)) {
-    const nonce = randomBytes(8).toString("hex");
-    const result = await generateStructured({
+  const groups = chunk(pending, GEMINI_BATCH_SIZE);
+  const settled = await mapWithConcurrency(groups, GEMINI_CONCURRENCY, async (group) => ({
+    group,
+    result: await generateStructured({
       config: deps.config,
       systemInstruction: ACTIVE_EXTRACTOR_PROMPT.text,
-      userPrompt: buildExtractorUserPrompt(group, nonce),
+      userPrompt: buildExtractorUserPrompt(group, randomBytes(8).toString("hex")),
       responseSchema: GEMINI_BATCH_RESPONSE_SCHEMA,
       fetchImpl: deps.fetchImpl,
       breaker: deps.breaker,
-    });
+    }),
+  }));
 
+  for (const { group, result } of settled) {
     const parsed = result.ok ? LlmBatchSchema.safeParse(result.data) : null;
     if (!result.ok) fallbackReason = result.reason;
     else if (!parsed?.success) fallbackReason = "invalid_output";

@@ -19,7 +19,7 @@ const pct = (r: { rate: number; correct: number; total: number }): string => `${
 
 function summary(report: EvalReport): string {
   return [
-    `split=${report.split} engine=${report.engine}${report.model ? ` model=${report.model}` : ""} n=${report.cases}`,
+    `split=${report.split} engine=${report.engine}${report.model ? ` model=${report.model}` : ""} n=${report.cases} engineMix=${JSON.stringify(report.engineMix)}${report.fallbackReason ? ` fallback=${report.fallbackReason}` : ""}`,
     `  urgency exact      ${pct(report.urgency)}   within-one ${pct(report.urgency.withinOne)}`,
     `  critical recall    ${pct(report.criticalRecall)}   precision ${pct(report.criticalPrecision)}`,
     `  location           ${pct(report.location)}`,
@@ -31,7 +31,7 @@ function summary(report: EvalReport): string {
     `  stress test        auditor caught ${report.stressTest.caught}/${report.stressTest.fabricated} fabricated claims`,
     `  dedup              ${report.dedup.correctMerges}/${report.dedup.expectedMerges} expected merges, ${report.dedup.unsafeMerges} unsafe merges`,
     `  pii leaks          ${report.piiLeaks}`,
-    `  latency            p50 ${report.latencyMs.p50} ms, p95 ${report.latencyMs.p95} ms`,
+    `  latency            ${report.latencyMs.total} ms total, ${report.latencyMs.perReport} ms per report (batched)`,
   ].join("\n");
 }
 

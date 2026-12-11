@@ -4,10 +4,10 @@
     "engine": "rules",
     "model": null,
     "cases": 60,
-    "generatedAt": "2026-12-11T16:31:21.592Z",
+    "generatedAt": "2026-12-11T16:43:20.719Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
-      "prioritizer": "prioritizer@2.1.0",
+      "prioritizer": "prioritizer@2.2.0",
       "deduper": "deduper@1.2.0",
       "planner": "planner@1.1.0",
       "auditor": "auditor@2.0.0"
@@ -144,9 +144,14 @@
       }
     },
     "latencyMs": {
-      "p50": 0.1,
-      "p95": 2.1
+      "total": 78,
+      "perReport": 1.29
     },
+    "engineMix": {
+      "gemini": 0,
+      "rules": 60
+    },
+    "fallbackReason": "not_configured",
     "failures": [
       {
         "id": "d22",
@@ -246,10 +251,10 @@
     "engine": "rules",
     "model": null,
     "cases": 52,
-    "generatedAt": "2026-12-11T16:31:21.599Z",
+    "generatedAt": "2026-12-11T16:43:20.725Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
-      "prioritizer": "prioritizer@2.1.0",
+      "prioritizer": "prioritizer@2.2.0",
       "deduper": "deduper@1.2.0",
       "planner": "planner@1.1.0",
       "auditor": "auditor@2.0.0"
@@ -386,9 +391,14 @@
       }
     },
     "latencyMs": {
-      "p50": 0.1,
-      "p95": 0.3
+      "total": 4,
+      "perReport": 0.08
     },
+    "engineMix": {
+      "gemini": 0,
+      "rules": 52
+    },
+    "fallbackReason": "not_configured",
     "failures": [
       {
         "id": "h07",

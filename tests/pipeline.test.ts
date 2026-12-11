@@ -4,7 +4,7 @@ import { CircuitBreaker } from "@/lib/ai/circuitBreaker";
 import type { GeminiConfig } from "@/lib/ai/config";
 import type { FetchLike } from "@/lib/ai/gemini";
 import type { Extraction } from "@/lib/domain/schema";
-import { extractBatch } from "@/lib/pipeline/extractor";
+import { extractBatch, mapWithConcurrency } from "@/lib/pipeline/extractor";
 import { triageMessages } from "@/lib/pipeline/orchestrator";
 import { activeVersions, PROMPT_REGISTRY } from "@/lib/prompts/registry";
 import { buildExtractorUserPrompt } from "@/lib/prompts/extractor";
@@ -71,6 +71,23 @@ describe("extractBatch with Gemini", () => {
   });
 });
 
+describe("mapWithConcurrency", () => {
+  it("keeps input order and never exceeds the concurrency limit", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const result = await mapWithConcurrency([30, 10, 20, 5, 15], 2, async (ms) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      inFlight -= 1;
+      return ms * 2;
+    });
+    expect(result).toEqual([60, 20, 40, 10, 30]);
+    expect(peak).toBe(2);
+    await expect(mapWithConcurrency([], 4, async (x: number) => x)).resolves.toEqual([]);
+  });
+});
+
 describe("triageMessages", () => {
   it("masks PII before anything is stored or returned and traces every agent", async () => {
     const response = await triageMessages([{ text: "Sutahata 5 log phase hue hain, call 9876543210, mail a@b.co" }], "text", { config: RULES_CONFIG });
@@ -102,7 +119,7 @@ describe("prompt registry", () => {
   it("has exactly one active module per agent", () => {
     expect(activeVersions()).toEqual({
       extractor: "extractor@3.1.0",
-      prioritizer: "prioritizer@2.1.0",
+      prioritizer: "prioritizer@2.2.0",
       deduper: "deduper@1.2.0",
       planner: "planner@1.1.0",
       auditor: "auditor@2.0.0",

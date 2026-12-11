@@ -64,6 +64,10 @@ export interface EvalReport {
   dedup: { expectedMerges: number; correctMerges: number; unsafeMerges: number; mergeRecall: number };
   piiLeaks: number;
   byLanguage: Record<string, Rate>;
-  latencyMs: { p50: number; p95: number };
+  /** Whole split sent through the batched pipeline once: total wall time and amortised cost per report. */
+  latencyMs: { total: number; perReport: number };
+  /** How many reports each engine actually produced - a live run that silently fell back is visible here. */
+  engineMix: { gemini: number; rules: number };
+  fallbackReason: string | null;
   failures: CaseResult[];
 }

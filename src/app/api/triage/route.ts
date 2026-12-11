@@ -8,6 +8,8 @@ import { apiError, clientKey, NO_STORE, readJsonBody } from "@/lib/server/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** Upper bound for a 50-message batch: parallel Gemini chunks plus cascade, then rule-engine fallback. */
+export const maxDuration = 60;
 
 const limiter = new RateLimiter(30, 60_000);
 

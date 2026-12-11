@@ -7,11 +7,16 @@ import type { PromptModule } from "./types";
 export const POLICY_MODULES: readonly PromptModule[] = [
   {
     agent: "prioritizer",
-    version: "prioritizer@2.1.0",
+    version: "prioritizer@2.2.0",
     status: "active",
     kind: "policy",
-    summary: "Explainable 0-100 score with a life-safety floor; model urgency may raise one level, never lower.",
-    changelog: ["2.1.0 - model urgency ignored when injection suspected", "2.0.0 - life-safety floor", "1.0.0 - additive score"],
+    summary: "Explainable 0-100 score with a life-safety floor; model urgency never lowers, raises fully only with grounded life-threat evidence.",
+    changelog: [
+      "2.2.0 - evidence-backed escalation: grounded life-threat quotes let Gemini raise fully, otherwise one level",
+      "2.1.0 - model urgency ignored when injection suspected",
+      "2.0.0 - life-safety floor",
+      "1.0.0 - additive score",
+    ],
     text: "score = hazard base + life threats (25 first, +10 each) + injuries (15/20) + people (3-15) + vulnerable (10) + life-tier need (5). >=70 critical, >=45 high, >=25 medium. Immediate threats (drowning, swept away, unconscious, debris, labour, cardiac, snakebite, bleeding, live wire) or trapped+water force critical.",
   },
   {

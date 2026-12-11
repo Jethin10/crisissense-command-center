@@ -47,7 +47,7 @@ Coverage by tag across both splits: English, romanised Hindi, romanised Bengali,
 | Duplicate merges found | 4/4 | 1/1 |
 | Unsafe merges | **0** | **0** |
 | PII leaks | **0** | **0** |
-| Latency per report p50 / p95 | 0.1 / 2.1 ms | 0.1 / 0.3 ms |
+| Cost per report (whole split in one batched call) | ≈ 1 ms | < 0.1 ms |
 
 ### Held-out confusion matrix (rows = label, columns = prediction)
 
@@ -93,7 +93,14 @@ They are guaranteed by construction rather than learned:
 GEMINI_API_KEY=... npm run eval:live      # writes eval/results.live.json (git-ignored)
 ```
 
-This runs the identical harness with the Gemini extractor (cascade `gemini-2.5-flash` → `gemini-2.5-flash-lite`). Live runs are not committed because they depend on a private key and on model versions that change; the deterministic numbers above are the reproducible baseline and the regression gate.
+The live harness sends each split through the same batched path as a bulk paste: 8 reports per call, 4 calls in flight, cascade `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`. Every result records `engineMix` and `fallbackReason`, so a run in which Gemini was rate-limited cannot be mistaken for a Gemini result.
+
+**What was measured on 11 Dec 2026:**
+
+- **Spot check (4 hard messages, all served by `gemini-3.5-flash-lite`).** All four outputs were fully grounded (0 fields stripped). Gemini rated the live wire in water (`h08`-style) and the capsized boat (`h36`-style) **Critical** with verbatim life-threat quotes, where the rule engine said Low and Medium. The injection message came back Low with confidence 0.10 and was quarantined. The auditor flagged both Gemini/rule disagreements for human review, as designed.
+- **Full run.** The first attempt (one call per case, 112 calls) exhausted the free-tier key's quota partway through: the dev split was partly Gemini, and every held-out call returned HTTP 429 and fell back to the rule engine with no errors surfaced to the operator. That is the graceful-degradation path working under real conditions, but it is not a clean Gemini measurement, so it is **not reported as one**. The harness was then rebuilt to batch (14 calls per full run) and to record the engine mix.
+
+Live runs are not committed because they depend on a private key, a quota and model versions that change. The deterministic numbers above are the reproducible baseline and the CI regression gate.
 
 ## 6. Reproducing
 

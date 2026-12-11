@@ -4,7 +4,7 @@ import { RESOURCE_TIER } from "@/lib/knowledge/units";
 import { ANIMAL_PATTERN, HELP_REQUEST_PATTERN, type LifeThreatId } from "@/lib/knowledge/lexicon";
 import { detectLifeThreats, detectVulnerable, type ThreatMatch } from "./rules/signals";
 
-export const PRIORITIZER_VERSION = "prioritizer@2.1.0";
+export const PRIORITIZER_VERSION = "prioritizer@2.2.0";
 
 export const PRIORITY_RANK: Readonly<Record<Priority, number>> = { critical: 3, high: 2, medium: 1, low: 0 };
 const BY_RANK: readonly Priority[] = ["low", "medium", "high", "critical"];
@@ -166,8 +166,8 @@ const PEOPLE_HINT = /\b(?:people|person|man|woman|child|baby|log|jon|lok|manush|
 
 /**
  * Prioritizer agent. Deterministic, explainable scoring with a life-safety floor.
- * The model's urgency can raise the level by at most one step and can never lower it;
- * it is ignored entirely when prompt injection is suspected.
+ * The model's urgency can never lower the level. It can raise it fully when backed by grounded
+ * life-threat evidence, otherwise by one step; it is ignored entirely when prompt injection is suspected.
  */
 export function prioritize({ extraction, text, engine, security }: PrioritizeInput): PriorityAssessment {
   const reasons: string[] = [];
@@ -215,8 +215,15 @@ export function prioritize({ extraction, text, engine, security }: PrioritizeInp
     if (security.injectionSuspected) {
       reasons.push("model urgency ignored: prompt-injection suspected");
     } else if (PRIORITY_RANK[extraction.urgency] > PRIORITY_RANK[level]) {
-      level = raiseOne(level);
-      reasons.push(`raised one level on Gemini assessment (${extraction.urgency})`);
+      // Evidence-backed escalation: grounded life-threat quotes let Gemini lift the level fully;
+      // an unsupported opinion may only nudge it one step.
+      const quoteBacked = extraction.lifeThreatEvidence[0];
+      level = quoteBacked ? extraction.urgency : raiseOne(level);
+      reasons.push(
+        quoteBacked
+          ? `raised to ${extraction.urgency} on Gemini's grounded evidence ${quote(quoteBacked)}`
+          : `raised one level on Gemini assessment (${extraction.urgency})`,
+      );
     }
   }
 

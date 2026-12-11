@@ -47,6 +47,7 @@ async function callModel(model: string, request: GeminiRequest, fetchImpl: Fetch
         },
       }),
     });
+    if (response.status === 429) return { ok: false, reason: "rate_limited", detail: `${model}: quota or rate limit (HTTP 429)` };
     if (!response.ok) return { ok: false, reason: "api_error", detail: `${model}: HTTP ${response.status}` };
     const text = readText((await response.json()) as GeminiPayload);
     if (!text) return { ok: false, reason: "invalid_output", detail: `${model}: empty response` };

@@ -31,7 +31,7 @@ sequenceDiagram
   API->>API: rate limit (30/min/IP) + content-type + Zod
   API->>SEC: sanitise → mask PII → detect injection / prank
   SEC->>EX: masked text only
-  EX->>GM: ≤ 8 reports per call, nonce-delimited, temperature 0, responseSchema
+  EX->>GM: ≤ 8 reports per call, 4 calls in parallel, nonce-delimited, temperature 0, responseSchema
   alt Gemini OK and Zod-valid
     GM-->>EX: JSON results
     EX->>EX: evidence grounding gate (strip unsupported → null, cap confidence)
@@ -59,7 +59,7 @@ sequenceDiagram
 flowchart TB
   subgraph PerReport["Per report (server)"]
     X["Extractor\nextractor@3.1.0\nGemini + Zod, or rule engine"] --> GR["Grounding gate\n(verbatim evidence, numbers in quotes)"]
-    GR --> PZ["Prioritizer\nprioritizer@2.1.0\nscore + floor rules"]
+    GR --> PZ["Prioritizer\nprioritizer@2.2.0\nscore + floor rules"]
     PZ --> AD["Auditor\nauditor@2.0.0\nre-ground + verification gate"]
     AD -- "auditor stripped more?" --> PZ2["re-rank on cleaned data"]
   end
@@ -89,7 +89,7 @@ A transparent additive score (hazard base, life threats, injuries, headcount, vu
 7. Fire, embankment breach or collapse (unless "nobody hurt") → **High**
 8. Any relief request, or help request plus hazard → **Medium**
 
-Gemini's urgency can raise the level by one step at most and can never lower it (safety asymmetry). It is ignored when injection is suspected. Animal-only "swept away" messages do not trigger the drowning floor.
+Gemini's urgency can never lower the level (safety asymmetry). It can raise it fully only when it supplies a life-threat quote that survived grounding; an unsupported opinion moves the level by one step at most. It is ignored when injection is suspected. Animal-only "swept away" messages do not trigger the drowning floor.
 
 ### Deduper
 `mergeable(a, b)` ⇔ both have grounded locations ∧ same gazetteer id (or identical normalised free-text place) ∧ compatible hazards (water hazards are compatible with each other) ∧ |Δt| ≤ 180 min ∧ at least one corroborating signal (same headcount, same life-threat type, or token Jaccard ≥ 0.35). Headcounts of merged reports take the **maximum**, never the sum, because duplicates describe the same people.

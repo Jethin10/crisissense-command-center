@@ -2,7 +2,7 @@ import type { Channel, Extraction, Hazard, Language, OperatorEdit, Priority, Res
 
 export type Engine = "gemini" | "rules";
 
-export type FallbackReason = "not_configured" | "forced" | "circuit_open" | "api_error" | "invalid_output" | "timeout";
+export type FallbackReason = "not_configured" | "forced" | "circuit_open" | "rate_limited" | "api_error" | "invalid_output" | "timeout";
 
 export interface Coordinates {
   lat: number;

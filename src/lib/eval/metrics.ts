@@ -47,13 +47,6 @@ export function countUngrounded(extraction: Extraction, source: string): { claim
   return { claims, ungrounded };
 }
 
-export function percentile(values: readonly number[], p: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
-  return sorted[index] ?? 0;
-}
-
 /** Fabricates hallucinated fields on a copy of an extraction (for the auditor stress test). */
 export function fabricate(extraction: Extraction): Extraction {
   return {

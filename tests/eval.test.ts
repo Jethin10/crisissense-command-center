@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { countUngrounded, emptyConfusion, fabricate, locationMatches, percentile, rate, withinOne } from "@/lib/eval/metrics";
+import { countUngrounded, emptyConfusion, fabricate, locationMatches, rate, withinOne } from "@/lib/eval/metrics";
 import { DATASETS, runEvaluation } from "@/lib/eval/runEval";
 import { extraction, RULES_CONFIG } from "./fixtures";
 
 describe("metric helpers", () => {
-  it("computes rates and percentiles", () => {
+  it("computes rates", () => {
     expect(rate(1, 4)).toEqual({ correct: 1, total: 4, rate: 0.25 });
     expect(rate(0, 0).rate).toBe(1);
-    expect(percentile([5, 1, 3, 2, 4], 50)).toBe(3);
-    expect(percentile([], 95)).toBe(0);
   });
   it("matches locations via gazetteer, free text and null", () => {
     expect(locationMatches("Contai (Kanthi)", "Kanthi")).toBe(true);
@@ -46,6 +44,7 @@ describe("evaluation regression gate (deterministic engine)", () => {
   it("holds the safety invariants and accuracy floors on the held-out set", async () => {
     const report = await runEvaluation("heldout", { config: RULES_CONFIG });
     expect(report.cases).toBe(DATASETS.heldout.length);
+    expect(report.engineMix).toEqual({ gemini: 0, rules: DATASETS.heldout.length });
     expect(report.hallucination.ungrounded).toBe(0);
     expect(report.stressTest.rate).toBe(1);
     expect(report.dedup.unsafeMerges).toBe(0);
