@@ -91,7 +91,8 @@ export async function mapWithConcurrency<T, R>(items: readonly T[], limit: numbe
     while (next < items.length) {
       const index = next;
       next += 1;
-      results[index] = await task(items[index] as T);
+      const item = items[index];
+      if (item !== undefined) results[index] = await task(item);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

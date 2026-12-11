@@ -20,12 +20,16 @@ const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Process-wide breaker shared by all requests on this server instance. */
 export const sharedBreaker = new CircuitBreaker();
 
-interface GeminiPayload {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readText(payload: GeminiPayload): string | null {
-  return payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") || null;
+function readText(payload: unknown): string | null {
+  if (!isRecord(payload) || !Array.isArray(payload.candidates)) return null;
+  const first: unknown = payload.candidates[0];
+  if (!isRecord(first) || !isRecord(first.content) || !Array.isArray(first.content.parts)) return null;
+  const text = first.content.parts.map((part: unknown) => (isRecord(part) && typeof part.text === "string" ? part.text : "")).join("");
+  return text || null;
 }
 
 async function callModel(model: string, request: GeminiRequest, fetchImpl: FetchLike): Promise<GeminiResult> {
@@ -49,7 +53,7 @@ async function callModel(model: string, request: GeminiRequest, fetchImpl: Fetch
     });
     if (response.status === 429) return { ok: false, reason: "rate_limited", detail: `${model}: quota or rate limit (HTTP 429)` };
     if (!response.ok) return { ok: false, reason: "api_error", detail: `${model}: HTTP ${response.status}` };
-    const text = readText((await response.json()) as GeminiPayload);
+    const text = readText(await response.json());
     if (!text) return { ok: false, reason: "invalid_output", detail: `${model}: empty response` };
     return { ok: true, data: JSON.parse(text) as unknown, model };
   } catch (error: unknown) {

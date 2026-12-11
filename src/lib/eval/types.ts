@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INJURY_STATUSES, PRIORITIES } from "@/lib/domain/schema";
+import { INJURY_STATUSES, PRIORITIES, type Priority } from "@/lib/domain/schema";
 
 export const LabelledCaseSchema = z.object({
   id: z.string(),
@@ -32,7 +32,7 @@ export interface CaseResult {
   tags: string[];
   expected: LabelledCase["expected"];
   predicted: {
-    urgency: string;
+    urgency: Priority;
     location: string | null;
     peopleCount: number | null;
     injuries: string;

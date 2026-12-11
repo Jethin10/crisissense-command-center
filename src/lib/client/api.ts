@@ -16,6 +16,19 @@ export class ApiRequestError extends Error {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readErrorMessage(body: unknown): string | null {
+  if (!isRecord(body) || !isRecord(body.error)) return null;
+  return typeof body.error.message === "string" ? body.error.message : null;
+}
+
+function isTriageResponse(body: unknown): body is TriageResponse {
+  return isRecord(body) && Array.isArray(body.reports) && isRecord(body.meta);
+}
+
 /** POSTs messages to the triage API with a client-side timeout. */
 export async function postTriage(messages: readonly OutgoingMessage[], channel: Channel, timeoutMs = 30_000): Promise<TriageResponse> {
   const controller = new AbortController();
@@ -28,10 +41,12 @@ export async function postTriage(messages: readonly OutgoingMessage[], channel: 
       signal: controller.signal,
     });
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-      throw new ApiRequestError(body?.error?.message ?? `HTTP ${response.status}`, response.status);
+      const body: unknown = await response.json().catch(() => null);
+      throw new ApiRequestError(readErrorMessage(body) ?? `HTTP ${response.status}`, response.status);
     }
-    return (await response.json()) as TriageResponse;
+    const payload: unknown = await response.json();
+    if (!isTriageResponse(payload)) throw new ApiRequestError("invalid response payload", response.status);
+    return payload;
   } catch (error: unknown) {
     if (error instanceof ApiRequestError) throw error;
     if (error instanceof Error && error.name === "AbortError") throw new ApiRequestError("timed out", 0);

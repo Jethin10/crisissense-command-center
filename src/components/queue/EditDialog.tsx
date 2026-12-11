@@ -14,6 +14,10 @@ interface EditDialogProps {
 
 const FOCUSABLE = 'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])';
 
+function isPriority(value: string): value is Priority {
+  return PRIORITIES.some((level) => level === value);
+}
+
 /** Modal edit form: focus trapped, Escape closes, values validated with Zod before saving. */
 export function EditDialog({ report, initial, onSave, onClose }: EditDialogProps) {
   const { t } = useLocale();
@@ -26,9 +30,14 @@ export function EditDialog({ report, initial, onSave, onClose }: EditDialogProps
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     dialog.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => previous?.focus();
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      previous?.focus();
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -66,8 +75,16 @@ export function EditDialog({ report, initial, onSave, onClose }: EditDialogProps
   };
 
   return (
-    <div className="modal-backdrop">
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} className="modal" onKeyDown={onKeyDown}>
+    <div className="modal-backdrop" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="modal"
+        onKeyDown={onKeyDown}
+      >
         <h2 id={`${id}-title`}>{t("editTitle")}</h2>
         <p className="source-text">{report.maskedText}</p>
         <form onSubmit={submit} noValidate>
@@ -77,11 +94,18 @@ export function EditDialog({ report, initial, onSave, onClose }: EditDialogProps
           </div>
           <div className="field">
             <label htmlFor={`${id}-people`}>{t("people")}</label>
-            <input id={`${id}-people`} inputMode="numeric" value={people} onChange={(event) => setPeople(event.target.value)} />
+            <input
+              id={`${id}-people`}
+              inputMode="numeric"
+              value={people}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+              onChange={(event) => setPeople(event.target.value)}
+            />
           </div>
           <div className="field">
             <label htmlFor={`${id}-priority`}>{t("priority")}</label>
-            <select id={`${id}-priority`} value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
+            <select id={`${id}-priority`} value={priority} onChange={(event) => isPriority(event.target.value) && setPriority(event.target.value)}>
               {PRIORITIES.map((level) => (
                 <option key={level} value={level}>
                   {t(level)}
@@ -94,7 +118,7 @@ export function EditDialog({ report, initial, onSave, onClose }: EditDialogProps
             <textarea id={`${id}-note`} rows={2} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
           </div>
           {error ? (
-            <p role="alert" className="error">
+            <p id={`${id}-error`} role="alert" className="error">
               {error}
             </p>
           ) : null}

@@ -89,9 +89,16 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
   }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Shape check for persisted state (localStorage is untrusted input too). */
 export function isQueueState(value: unknown): value is QueueState {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as Partial<QueueState>;
-  return Array.isArray(candidate.reports) && Array.isArray(candidate.log) && typeof candidate.reviews === "object" && candidate.reviews !== null;
+  if (!isPlainObject(value)) return false;
+  if (!Array.isArray(value.reports) || !Array.isArray(value.log) || !isPlainObject(value.reviews)) return false;
+  return (
+    value.reports.every((item) => isPlainObject(item) && typeof item.id === "string" && typeof item.maskedText === "string") &&
+    value.log.every((item) => isPlainObject(item) && typeof item.id === "string" && typeof item.action === "string")
+  );
 }

@@ -40,9 +40,9 @@ function compare(a: EffectiveReport, b: EffectiveReport): number {
   return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || b.report.priority.score - a.report.priority.score;
 }
 
-function toIncident(members: EffectiveReport[]): Incident {
+function toIncident(members: readonly [EffectiveReport, ...EffectiveReport[]]): Incident {
   const sorted = [...members].sort(compare);
-  const primary = sorted[0] as EffectiveReport;
+  const primary = sorted[0] ?? members[0];
   const needs = new Set<ResourceType>();
   for (const member of members) for (const need of member.report.extraction.resourcesNeeded) needs.add(need.type);
   const counts = members.map((member) => member.peopleCount).filter((count): count is number => count !== null);
@@ -72,8 +72,8 @@ function toIncident(members: EffectiveReport[]): Incident {
  */
 export function dedupe(reports: readonly TriagedReport[], reviews: Readonly<Record<string, ReviewRecord>> = {}): Incident[] {
   const active = reports.map((report) => effectiveReport(report, reviews[report.id])).filter((item) => !item.rejected);
-  const clusters: EffectiveReport[][] = [];
-  const byKey = new Map<string, EffectiveReport[][]>();
+  const clusters: Array<[EffectiveReport, ...EffectiveReport[]]> = [];
+  const byKey = new Map<string, Array<[EffectiveReport, ...EffectiveReport[]]>>();
 
   for (const item of [...active].sort((a, b) => Date.parse(a.report.receivedAt) - Date.parse(b.report.receivedAt))) {
     const key = locationKey(item);
@@ -93,7 +93,7 @@ export function dedupe(reports: readonly TriagedReport[], reviews: Readonly<Reco
     if (target) {
       target.push(item);
     } else {
-      const cluster = [item];
+      const cluster: [EffectiveReport, ...EffectiveReport[]] = [item];
       candidates.push(cluster);
       clusters.push(cluster);
       byKey.set(key, candidates);

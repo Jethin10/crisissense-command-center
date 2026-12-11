@@ -4,7 +4,7 @@
     "engine": "rules",
     "model": null,
     "cases": 60,
-    "generatedAt": "2026-12-11T17:09:28.189Z",
+    "generatedAt": "2026-12-11T17:31:12.699Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
       "prioritizer": "prioritizer@2.2.0",
@@ -145,8 +145,8 @@
       }
     },
     "latencyMs": {
-      "total": 78,
-      "perReport": 1.31
+      "total": 82,
+      "perReport": 1.37
     },
     "engineMix": {
       "gemini": 0,
@@ -252,7 +252,7 @@
     "engine": "rules",
     "model": null,
     "cases": 52,
-    "generatedAt": "2026-12-11T17:09:28.196Z",
+    "generatedAt": "2026-12-11T17:31:12.707Z",
     "promptVersions": {
       "extractor": "extractor@3.1.0",
       "prioritizer": "prioritizer@2.2.0",
@@ -393,8 +393,8 @@
       }
     },
     "latencyMs": {
-      "total": 4,
-      "perReport": 0.08
+      "total": 6,
+      "perReport": 0.11
     },
     "engineMix": {
       "gemini": 0,

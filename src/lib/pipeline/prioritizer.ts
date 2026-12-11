@@ -111,8 +111,8 @@ const FLOOR_RULES: readonly FloorRule[] = [
     level: "critical",
     applies: (ctx) => ctx.threats.some((threat) => IMMEDIATE_THREATS.has(threat.id)),
     why: (ctx) => {
-      const threat = ctx.threats.find((t) => IMMEDIATE_THREATS.has(t.id)) as ThreatMatch;
-      return `life-safety floor: ${THREAT_LABEL[threat.id]} ${quote(threat.evidence)}`;
+      const threat = ctx.threats.find((t) => IMMEDIATE_THREATS.has(t.id));
+      return threat ? `life-safety floor: ${THREAT_LABEL[threat.id]} ${quote(threat.evidence)}` : "life-safety floor";
     },
   },
   {
@@ -165,14 +165,8 @@ function humanThreats(text: string, threats: readonly ThreatMatch[]): ThreatMatc
 
 const PEOPLE_HINT = /\b(?:people|person|man|woman|child|baby|log|jon|lok|manush|bachch?a|bacch?e|chele|meye|family|poribar)\b|মানুষ|জন|শিশু|लोग|बच्च/iu;
 
-/**
- * Prioritizer agent. Deterministic, explainable scoring with a life-safety floor.
- * The model's urgency can never lower the level. It can raise it fully when backed by grounded
- * life-threat evidence, otherwise by one step; it is ignored entirely when prompt injection is suspected.
- */
-export function prioritize({ extraction, text, engine, security }: PrioritizeInput): PriorityAssessment {
+function scoreSignals(extraction: Extraction, threats: readonly ThreatMatch[], vulnerable: string | null): { score: number; reasons: string[] } {
   const reasons: string[] = [];
-  const threats = humanThreats(text, detectLifeThreats(text));
   let score = HAZARD_BASE[extraction.hazard];
   if (extraction.hazard !== "unknown") reasons.push(`Hazard: ${extraction.hazard.replace(/_/g, " ")}`);
 
@@ -195,7 +189,6 @@ export function prioritize({ extraction, text, engine, security }: PrioritizeInp
   score += peoplePoints(people);
   if (people !== null) reasons.push(`${people} people affected`);
 
-  const vulnerable = detectVulnerable(text);
   if (vulnerable) {
     score += 10;
     reasons.push(`vulnerable people ${quote(vulnerable)}`);
@@ -203,7 +196,36 @@ export function prioritize({ extraction, text, engine, security }: PrioritizeInp
 
   if (extraction.resourcesNeeded.some((need) => RESOURCE_TIER[need.type] === 1)) score += 5;
 
-  score = Math.max(0, Math.min(100, score));
+  return { score: Math.max(0, Math.min(100, score)), reasons };
+}
+
+function applyModelEscalation(level: Priority, extraction: Extraction, injectionSuspected: boolean, reasons: string[]): Priority {
+  if (injectionSuspected) {
+    reasons.push("model urgency ignored: prompt-injection suspected");
+    return level;
+  }
+  if (PRIORITY_RANK[extraction.urgency] <= PRIORITY_RANK[level]) return level;
+  // Evidence-backed escalation: grounded life-threat quotes let Gemini lift the level fully;
+  // an unsupported opinion may only nudge it one step.
+  const quoteBacked = extraction.lifeThreatEvidence[0];
+  const next = quoteBacked ? extraction.urgency : raiseOne(level);
+  reasons.push(
+    quoteBacked
+      ? `raised to ${extraction.urgency} on Gemini's grounded evidence ${quote(quoteBacked)}`
+      : `raised one level on Gemini assessment (${extraction.urgency})`,
+  );
+  return next;
+}
+
+/**
+ * Prioritizer agent. Deterministic, explainable scoring with a life-safety floor.
+ * The model's urgency can never lower the level. It can raise it fully when backed by grounded
+ * life-threat evidence, otherwise by one step; it is ignored entirely when prompt injection is suspected.
+ */
+export function prioritize({ extraction, text, engine, security }: PrioritizeInput): PriorityAssessment {
+  const threats = humanThreats(text, detectLifeThreats(text));
+  const vulnerable = detectVulnerable(text);
+  const { score, reasons } = scoreSignals(extraction, threats, vulnerable);
   let level = levelFromScore(score);
 
   const floor = applyFloors({ threats, extraction, vulnerable: vulnerable !== null, helpRequested: HELP_REQUEST_PATTERN.test(text) });
@@ -218,22 +240,7 @@ export function prioritize({ extraction, text, engine, security }: PrioritizeInp
     }
   }
 
-  if (engine === "gemini") {
-    if (security.injectionSuspected) {
-      reasons.push("model urgency ignored: prompt-injection suspected");
-    } else if (PRIORITY_RANK[extraction.urgency] > PRIORITY_RANK[level]) {
-      // Evidence-backed escalation: grounded life-threat quotes let Gemini lift the level fully;
-      // an unsupported opinion may only nudge it one step.
-      const quoteBacked = extraction.lifeThreatEvidence[0];
-      level = quoteBacked ? extraction.urgency : raiseOne(level);
-      reasons.push(
-        quoteBacked
-          ? `raised to ${extraction.urgency} on Gemini's grounded evidence ${quote(quoteBacked)}`
-          : `raised one level on Gemini assessment (${extraction.urgency})`,
-      );
-    }
-  }
-
+  if (engine === "gemini") level = applyModelEscalation(level, extraction, security.injectionSuspected, reasons);
   if (extraction.location === null) reasons.push("location unknown: call back to confirm");
   if (security.prankSuspected) reasons.push("prank signals: verify before acting");
 

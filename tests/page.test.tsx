@@ -120,7 +120,7 @@ describe("Trust panel", () => {
     expect(await screen.findByText("Hallucination rate")).toBeInTheDocument();
     expect(screen.getByText(/52 cases/)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /confusion matrix/ })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("split"), "dev");
+    await userEvent.selectOptions(screen.getByLabelText(/split/i), "dev");
     expect(await screen.findByText(/60 cases/)).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
   });

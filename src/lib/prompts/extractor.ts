@@ -62,7 +62,11 @@ export const EXTRACTOR_PROMPTS: readonly PromptModule[] = [
   },
 ];
 
-export const ACTIVE_EXTRACTOR_PROMPT = EXTRACTOR_PROMPTS[0] as PromptModule;
+export const ACTIVE_EXTRACTOR_PROMPT: PromptModule = (() => {
+  const active = EXTRACTOR_PROMPTS[0];
+  if (!active) throw new Error("No extractor prompt configured");
+  return active;
+})();
 
 export interface PromptReport {
   id: string;

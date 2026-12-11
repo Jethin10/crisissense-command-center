@@ -44,6 +44,7 @@ export function AppHeader({ health, theme, onToggleTheme }: AppHeaderProps) {
           type="button"
           className="icon-button"
           onClick={onToggleTheme}
+          aria-pressed={theme === "dark"}
           aria-label={theme === "dark" ? t("themeLight") : t("themeDark")}
           title={theme === "dark" ? t("themeLight") : t("themeDark")}
         >

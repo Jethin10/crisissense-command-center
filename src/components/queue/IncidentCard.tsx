@@ -27,6 +27,14 @@ interface IncidentCardProps extends ReviewHandlers {
 
 const TIME = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
 
+/** Maps detected report language to a BCP-47 `lang` tag for screen-reader pronunciation (WCAG 3.1.2). */
+function sourceLang(language: TriagedReport["extraction"]["language"]): string | undefined {
+  if (language === "hindi") return "hi";
+  if (language === "bengali") return "bn";
+  if (language === "english") return "en";
+  return undefined;
+}
+
 export function IncidentCard({ incident, reports, reviews, onConfirm, onEdit, onReject, onRestore }: IncidentCardProps) {
   const { t } = useLocale();
   const id = useId();
@@ -112,7 +120,7 @@ export function IncidentCard({ incident, reports, reviews, onConfirm, onEdit, on
         </ul>
       ) : null}
 
-      <blockquote className="source">
+      <blockquote className="source" lang={sourceLang(primary.extraction.language)}>
         <EvidenceText text={primary.maskedText} extraction={primary.extraction} />
       </blockquote>
 

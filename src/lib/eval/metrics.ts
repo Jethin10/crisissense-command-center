@@ -1,4 +1,4 @@
-import { PRIORITIES, type Extraction, type Priority } from "@/lib/domain/schema";
+import type { Extraction, Priority } from "@/lib/domain/schema";
 import { resolveLocation } from "@/lib/knowledge/gazetteer";
 import { PRIORITY_RANK } from "@/lib/pipeline/prioritizer";
 import { evidenceContainsNumber } from "@/lib/util/numbers";
@@ -27,11 +27,12 @@ export function withinOne(a: Priority, b: Priority): boolean {
   return Math.abs(PRIORITY_RANK[a] - PRIORITY_RANK[b]) <= 1;
 }
 
+function emptyRow(): Record<Priority, number> {
+  return { critical: 0, high: 0, medium: 0, low: 0 };
+}
+
 export function emptyConfusion(): Record<Priority, Record<Priority, number>> {
-  return Object.fromEntries(PRIORITIES.map((row) => [row, Object.fromEntries(PRIORITIES.map((col) => [col, 0]))])) as Record<
-    Priority,
-    Record<Priority, number>
-  >;
+  return { critical: emptyRow(), high: emptyRow(), medium: emptyRow(), low: emptyRow() };
 }
 
 /** Counts every non-null claim and how many are not supported verbatim by the source. */

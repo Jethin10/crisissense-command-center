@@ -40,6 +40,7 @@ export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
   const [mode, setMode] = useState<Mode>("single");
   const [text, setText] = useState("");
   const [csvMessages, setCsvMessages] = useState<string[]>([]);
+  const [csvError, setCsvError] = useState<string | null>(null);
   const [voiceUsed, setVoiceUsed] = useState(false);
   const loading = status.state === "loading";
   const limit = mode === "bulk" ? MAX_MESSAGE_LENGTH * 20 : MAX_MESSAGE_LENGTH;
@@ -74,9 +75,22 @@ export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
   };
 
   const onFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    setCsvError(null);
     const file = event.target.files?.[0];
-    if (!file || file.size > 200_000) return;
-    setCsvMessages(messagesFromCsv(await readFileText(file)));
+    if (!file) return;
+    if (file.size > 200_000) {
+      setCsvMessages([]);
+      setCsvError("CSV file exceeds the 200 KB limit.");
+      return;
+    }
+    try {
+      const parsed = messagesFromCsv(await readFileText(file));
+      setCsvMessages(parsed);
+      if (parsed.length === 0) setCsvError("No readable messages found in CSV.");
+    } catch {
+      setCsvMessages([]);
+      setCsvError("Could not read CSV file.");
+    }
   };
 
   return (
@@ -103,8 +117,20 @@ export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
             <label htmlFor={`${id}-csv`}>{t("csvLabel")}</label>
             <div className="dropzone">
               <FileText aria-hidden="true" size={22} />
-              <input id={`${id}-csv`} type="file" accept=".csv,text/csv" onChange={(event) => void onFile(event)} />
+              <input
+                id={`${id}-csv`}
+                type="file"
+                accept=".csv,text/csv"
+                aria-invalid={csvError ? true : undefined}
+                aria-describedby={csvError ? `${id}-csv-error` : undefined}
+                onChange={(event) => void onFile(event)}
+              />
             </div>
+            {csvError ? (
+              <p id={`${id}-csv-error`} role="alert" className="error">
+                {csvError}
+              </p>
+            ) : null}
             {csvMessages.length > 0 ? <p className="hint ok-text">{t("csvLoaded", { count: csvMessages.length })}</p> : null}
           </div>
         ) : (

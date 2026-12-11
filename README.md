@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
-![Tests](https://img.shields.io/badge/tests-175%20passing-2f6b35)
+![Tests](https://img.shields.io/badge/tests-180%20passing-2f6b35)
 ![Coverage](https://img.shields.io/badge/line%20coverage-99.5%25-2f6b35)
 ![Hallucination rate](https://img.shields.io/badge/hallucination%20rate-0%25-2f6b35)
 
@@ -58,7 +58,7 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 | Non-negotiable | No API keys in client code or repo                                                                                                                                      | Key read only server-side (`x-goog-api-key` header, never in URLs or logs), `.env.example` only, CI secret scan                                                                                                                                                                          | `src/lib/ai/config.ts`, `.github/workflows/ci.yml`                                    |
 | Non-negotiable | Prompt-injection and XSS protection                                                                                                                                     | Injection detector (EN / HI / BN), nonce-delimited untrusted input, model urgency ignored on suspicion, nonce-based CSP, no `dangerouslySetInnerHTML` (lint-enforced)                                                                                                                    | [SECURITY.md](SECURITY.md)                                                            |
 | Non-negotiable | PII masking                                                                                                                                                             | Phone (Latin / Bengali / Devanagari digits), email, Aadhaar, PAN masked **before** the model, storage or UI                                                                                                                                                                              | `src/lib/security/pii.ts`                                                             |
-| Non-negotiable | Automated tests                                                                                                                                                         | 175 Vitest tests; coverage thresholds enforced in CI                                                                                                                                                                                                                                     | [Testing](#testing)                                                                   |
+| Non-negotiable | Automated tests                                                                                                                                                         | 180 Vitest tests; coverage thresholds enforced in CI                                                                                                                                                                                                                                     | [Testing](#testing)                                                                   |
 | Non-negotiable | Accessible, mobile-friendly UI                                                                                                                                          | axe-core assertions in tests, WAI-ARIA tabs, focus-trapped dialog, skip link, 44 px targets, responsive 3 → 2 → 1 columns                                                                                                                                                                | [Accessibility](#accessibility)                                                       |
 | Non-negotiable | Visible decision-support disclaimer                                                                                                                                     | Banner at the top, footer, and in every language                                                                                                                                                                                                                                         | `src/components/layout/DisclaimerBanner.tsx`                                          |
 
@@ -185,7 +185,7 @@ A dark-first operations console (control rooms run dimmed), with a one-click lig
 ## Testing
 
 ```
-npm run test:coverage   # 175 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
+npm run test:coverage   # 180 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
 ```
 
 Measured: **99.5% lines, 97.8% statements, 97.7% functions, 90.1% branches**.
@@ -255,7 +255,7 @@ src/
     i18n/              en, hi, bn
     client/            api, csv, highlight, mapPoints, queueReducer, storage, samples
     simulation/        Simulate Night script
-tests/                 175 tests (unit, API, component + axe, end-to-end)
+tests/                 180 tests (unit, API, component + axe, end-to-end)
 scripts/eval.ts        reproducible evaluation CLI
 ```
 

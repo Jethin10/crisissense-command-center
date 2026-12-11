@@ -5,6 +5,10 @@ import { useId } from "react";
 import { REPLAY_SPEEDS, type NightReplay, type ReplaySpeed } from "@/hooks/useNightReplay";
 import { useLocale } from "../common/LocaleProvider";
 
+function isReplaySpeed(value: number): value is ReplaySpeed {
+  return REPLAY_SPEEDS.some((speed) => speed === value);
+}
+
 export function NightReplayPanel({ replay }: { replay: NightReplay }) {
   const { t } = useLocale();
   const id = useId();
@@ -50,7 +54,13 @@ export function NightReplayPanel({ replay }: { replay: NightReplay }) {
         </button>
         <label className="select-compact inline-field">
           {t("nightSpeed")}
-          <select value={replay.speed} onChange={(event) => replay.setSpeed(Number(event.target.value) as ReplaySpeed)}>
+          <select
+            value={replay.speed}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              if (isReplaySpeed(next)) replay.setSpeed(next);
+            }}
+          >
             {REPLAY_SPEEDS.map((speed) => (
               <option key={speed} value={speed}>
                 {speed}×
