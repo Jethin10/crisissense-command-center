@@ -21,12 +21,17 @@ export const POLICY_MODULES: readonly PromptModule[] = [
   },
   {
     agent: "deduper",
-    version: "deduper@1.2.0",
+    version: "deduper@1.3.0",
     status: "active",
     kind: "policy",
-    summary: "Merges reports of one incident only with grounded location evidence on both sides.",
-    changelog: ["1.2.0 - compatible-hazard check", "1.1.0 - 3 hour window", "1.0.0 - gazetteer/location key merge"],
-    text: "Merge A and B only if: both locations are non-null and grounded; same gazetteer id, or identical normalised free-text location; hazards equal or one unknown; received within 180 minutes. Text similarity alone never merges. Missing location never merges.",
+    summary: "Merges reports of one incident only with grounded location evidence on both sides plus a corroborating detail.",
+    changelog: [
+      "1.3.0 - headcount corroboration also requires the same hazard (coincidental small counts)",
+      "1.2.0 - compatible-hazard check and corroboration requirement",
+      "1.1.0 - 3 hour window",
+      "1.0.0 - gazetteer/location key merge",
+    ],
+    text: "Merge A and B only if: both locations are non-null and grounded; same gazetteer id, or identical normalised free-text location; hazards compatible; received within 180 minutes; and one corroborating signal (same headcount with the same hazard, same life-threat type, or token Jaccard >= 0.35). Text similarity alone never merges. Missing location never merges.",
   },
   {
     agent: "planner",

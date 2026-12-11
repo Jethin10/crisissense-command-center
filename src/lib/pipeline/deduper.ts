@@ -5,7 +5,7 @@ import { effectiveReport, type EffectiveReport } from "./effective";
 import { PRIORITY_RANK } from "./prioritizer";
 import { detectLifeThreats } from "./rules/signals";
 
-export const DEDUPER_VERSION = "deduper@1.2.0";
+export const DEDUPER_VERSION = "deduper@1.3.0";
 export const MERGE_WINDOW_MINUTES = 180;
 
 function locationKey(item: EffectiveReport): string | null {
@@ -25,7 +25,8 @@ function hazardsCompatible(a: Hazard, b: Hazard): boolean {
  * or life-saving need, or substantially overlapping wording).
  */
 function corroborates(a: EffectiveReport, b: EffectiveReport): boolean {
-  if (a.peopleCount !== null && a.peopleCount === b.peopleCount) return true;
+  // A matching headcount only corroborates together with the same hazard: "3 people" in one town is common by coincidence.
+  if (a.peopleCount !== null && a.peopleCount === b.peopleCount && a.report.extraction.hazard === b.report.extraction.hazard) return true;
   const threatsA = new Set(detectLifeThreats(a.report.maskedText).map((threat) => threat.id));
   if (detectLifeThreats(b.report.maskedText).some((threat) => threatsA.has(threat.id))) return true;
   return jaccard(tokenize(a.report.maskedText), tokenize(b.report.maskedText)) >= 0.35;
@@ -66,7 +67,7 @@ function toIncident(members: EffectiveReport[]): Incident {
 /**
  * Deduper agent. Merges reports of the same incident only when BOTH carry location evidence that
  * resolves to the same place, hazards are compatible, they arrived within the window and at least
- * one corroborating signal agrees (same headcount, same kind of life threat, or overlapping wording).
+ * one corroborating signal agrees (same headcount and hazard, same kind of life threat, or overlapping wording).
  * Reports without a location are never merged, whatever their text similarity.
  */
 export function dedupe(reports: readonly TriagedReport[], reviews: Readonly<Record<string, ReviewRecord>> = {}): Incident[] {

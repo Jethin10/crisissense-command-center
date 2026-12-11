@@ -29,14 +29,16 @@ function summary(report: EvalReport): string {
     `  injection blocked  ${pct(report.injectionBlocked)}`,
     `  hallucination      ${report.hallucination.ungrounded}/${report.hallucination.claims} claims (${(report.hallucination.rate * 100).toFixed(2)}%), stripped pre-audit ${report.hallucination.strippedPreAudit}`,
     `  stress test        auditor caught ${report.stressTest.caught}/${report.stressTest.fabricated} fabricated claims`,
-    `  dedup              ${report.dedup.correctMerges}/${report.dedup.expectedMerges} expected merges, ${report.dedup.unsafeMerges} unsafe merges`,
+    `  dedup              ${report.dedup.correctMerges}/${report.dedup.expectedMerges} expected merges, ${report.dedup.unsafeMerges} unsafe merges${report.dedup.unsafeMerges ? ` ${JSON.stringify(report.dedup.unsafePairs)}` : ""}`,
     `  pii leaks          ${report.piiLeaks}`,
     `  latency            ${report.latencyMs.total} ms total, ${report.latencyMs.perReport} ms per report (batched)`,
   ].join("\n");
 }
 
 const results: EvalReport[] = [];
-for (const split of ["dev", "heldout"] as const) {
+const only = process.argv.find((arg) => arg.startsWith("--split="))?.slice("--split=".length);
+const splits = (["dev", "heldout"] as const).filter((split) => !only || split === only);
+for (const split of splits) {
   const report = await runEvaluation(split, { config });
   results.push(report);
   console.log(summary(report));

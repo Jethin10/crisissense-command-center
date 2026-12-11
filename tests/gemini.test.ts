@@ -83,3 +83,36 @@ describe("LruCache", () => {
     expect(cache.get("a")).toBeUndefined();
   });
 });
+
+describe("normalizeLlmItem / normalizeLlmBatch", () => {
+  it("maps empty placeholders to null without inventing anything", async () => {
+    const { normalizeLlmItem } = await import("@/lib/ai/normalize");
+    const out = normalizeLlmItem({
+      id: "r1",
+      location: { value: "", evidence: "" },
+      peopleCount: { value: 0, evidence: "" },
+      injuries: { status: "reported", count: 0, evidence: "" },
+      resourcesNeeded: [{ type: "food", evidence: "" }, { type: "ambulance", evidence: "send ambulance" }],
+      lifeThreatEvidence: ["", "trapped"],
+      confidence: 1.4,
+    });
+    expect(out).toMatchObject({
+      location: null,
+      peopleCount: null,
+      injuries: { status: "unknown", count: null, evidence: null },
+      resourcesNeeded: [{ type: "ambulance", evidence: "send ambulance" }],
+      lifeThreatEvidence: ["trapped"],
+      confidence: 1,
+    });
+  });
+  it("keeps real values and passes non-objects through for Zod to reject", async () => {
+    const { normalizeLlmBatch, normalizeLlmItem } = await import("@/lib/ai/normalize");
+    const real = { location: { value: "Haldia", evidence: "Haldia" }, peopleCount: { value: 3, evidence: "3 log" }, injuries: { status: "reported", count: 2, evidence: "2 ghayal" } };
+    expect(normalizeLlmItem(real)).toMatchObject(real);
+    expect(normalizeLlmItem("junk")).toBe("junk");
+    expect(normalizeLlmItem({ location: undefined, injuries: "x" })).toMatchObject({ location: null, injuries: "x" });
+    expect(normalizeLlmBatch({ results: [{ id: "a" }] })).toHaveLength(1);
+    expect(normalizeLlmBatch(null)).toEqual([]);
+    expect(normalizeLlmBatch({ results: "nope" })).toEqual([]);
+  });
+});

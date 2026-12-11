@@ -2,7 +2,7 @@ import { HAZARDS, INJURY_STATUSES, LANGUAGES, PRIORITIES, RESOURCE_TYPES } from 
 
 const evidence = { type: "STRING", description: "Verbatim quote from the report" } as const;
 
-/** Gemini structured-output schema (OpenAPI subset). Mirrors `LlmBatchSchema`; Zod re-validates the result. */
+/** Gemini structured-output schema (OpenAPI subset). Mirrors `LlmItemSchema`; results are normalised then Zod-validated item by item. */
 export const GEMINI_BATCH_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {

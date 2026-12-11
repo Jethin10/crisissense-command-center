@@ -25,6 +25,12 @@ describe("dedupe", () => {
     const b = await triageOne("Haldia relief camp e 200 jon er khabar lagbe");
     expect(dedupe([a, b])).toHaveLength(2);
   });
+  it("does not treat a coincidental small headcount as corroboration across different hazards", async () => {
+    const a = await triageOne("Haldia, 3 log ghayal");
+    const b = await triageOne("Haldia te bonna, 3 jon er khabar nei");
+    expect(a.extraction.hazard).not.toBe(b.extraction.hazard);
+    expect(dedupe([a, b])).toHaveLength(2);
+  });
   it("respects the time window and incompatible hazards", async () => {
     const a = await triageOne("Sutahata 5 log phase hue hain flood", "2026-12-11T20:00:00.000Z");
     const late = await triageOne("Sutahata 5 log phase hue hain flood", "2026-12-12T02:00:00.000Z");

@@ -95,10 +95,23 @@ GEMINI_API_KEY=... npm run eval:live      # writes eval/results.live.json (git-i
 
 The live harness sends each split through the same batched path as a bulk paste: 8 reports per call, 4 calls in flight, cascade `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`. Every result records `engineMix` and `fallbackReason`, so a run in which Gemini was rate-limited cannot be mistaken for a Gemini result.
 
-**What was measured on 11 Dec 2026:**
+**What was measured on 11 Dec 2026 (free-tier key):**
 
-- **Spot check (4 hard messages, all served by `gemini-3.5-flash-lite`).** All four outputs were fully grounded (0 fields stripped). Gemini rated the live wire in water (`h08`-style) and the capsized boat (`h36`-style) **Critical** with verbatim life-threat quotes, where the rule engine said Low and Medium. The injection message came back Low with confidence 0.10 and was quarantined. The auditor flagged both Gemini/rule disagreements for human review, as designed.
-- **Full run.** The first attempt (one call per case, 112 calls) exhausted the free-tier key's quota partway through: the dev split was partly Gemini, and every held-out call returned HTTP 429 and fell back to the rule engine with no errors surfaced to the operator. That is the graceful-degradation path working under real conditions, but it is not a clean Gemini measurement, so it is **not reported as one**. The harness was then rebuilt to batch (14 calls per full run) and to record the engine mix.
+1. **Spot check (4 hard messages, all served by `gemini-3.5-flash-lite`).** All four outputs were fully grounded (0 fields stripped). Gemini rated the live wire in water and the capsized boat **Critical** with verbatim life-threat quotes, where the rule engine said Low and Medium. The injection message came back Low with confidence 0.10 and was quarantined. The auditor flagged both Gemini/rule disagreements for human review.
+2. **First full run exposed a real bug.** Every 8-report batch failed Zod validation. For absent facts the model returned empty placeholders (`{"value": 0, "evidence": ""}`, `count: 0`) instead of `null`, and one bad item sank the whole batch. The fix is an explicit normaliser (`src/lib/ai/normalize.ts`) that maps placeholders to `null` (it only removes, never invents) plus per-item validation, so one malformed item falls back alone. A live batch then validated 8/8.
+3. **Second full run (after the fix): partial Gemini coverage.** Provider overload (HTTP 503) and per-minute quota (HTTP 429) meant Gemini served **36/60 dev** and **16/52 held-out** reports, with the rest falling back per report. The mixed-engine numbers are below. They are **not** a clean Gemini benchmark, but they show the direction:
+
+| Held-out (n = 52) | Rule engine only | Mixed (16 Gemini + 36 rules) |
+|---|---|---|
+| Urgency accuracy | 75.0% | **82.7%** |
+| Within one level | 90.4% | **96.2%** |
+| Critical recall / precision | 73.7% / 87.5% | **89.5% / 89.5%** |
+| Injection handled | 2/3 | **3/3** |
+| Hallucination rate (output) | 0 / 155 | **0 / 160** (2 fields stripped pre-audit) |
+| Unsafe merges | 0 | 0 |
+| Verification precision | 81.8% | 69.2% |
+
+The verification-precision drop is the expected cost of the Gemini-vs-rules **disagreement** flag: more reports go to a human when the two engines disagree by two or more levels. On dev, the mixed run produced **one unsafe merge**. The run did not capture per-report data, so the pair could not be identified. The response was to tighten the weakest corroboration signal: a matching headcount now also requires the same hazard (`deduper@1.3.0`), with a regression test. That change costs no expected merge on either split. The harness now records the exact `unsafePairs` so a future run can name them.
 
 Live runs are not committed because they depend on a private key, a quota and model versions that change. The deterministic numbers above are the reproducible baseline and the CI regression gate.
 

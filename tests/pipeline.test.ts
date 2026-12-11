@@ -56,6 +56,35 @@ describe("extractBatch with Gemini", () => {
     expect(result).toMatchObject({ engine: "rules", fallbackReason: "invalid_output" });
     expect(result.outputs.get("x")?.extraction.location?.value).toBe("Haldia");
   });
+  it("accepts placeholder-style nulls and isolates one malformed item from the rest of its batch", async () => {
+    const fetchImpl = vi.fn<FetchLike>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        results: [
+                          { id: "good", ...extraction({ hazard: "flood" }), location: { value: "", evidence: "" }, peopleCount: { value: 0, evidence: "" } },
+                          { id: "bad", urgency: "apocalyptic" },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        ),
+    );
+    const result = await extractBatch([{ id: "good", text: "flood here" }, { id: "bad", text: "Haldia flood" }], deps(fetchImpl));
+    expect(result.outputs.get("good")).toMatchObject({ engine: "gemini", extraction: { location: null, peopleCount: null } });
+    expect(result.outputs.get("bad")?.engine).toBe("rules");
+    expect(result.fallbackReason).toBe("invalid_output");
+  });
   it("falls back for reports the model skipped", async () => {
     const fetchImpl = respond([{ id: "a", ...extraction() }]);
     const result = await extractBatch([{ id: "a", text: "one" }, { id: "b", text: "two flood" }], deps(fetchImpl));
@@ -120,7 +149,7 @@ describe("prompt registry", () => {
     expect(activeVersions()).toEqual({
       extractor: "extractor@3.1.0",
       prioritizer: "prioritizer@2.2.0",
-      deduper: "deduper@1.2.0",
+      deduper: "deduper@1.3.0",
       planner: "planner@1.1.0",
       auditor: "auditor@2.0.0",
     });

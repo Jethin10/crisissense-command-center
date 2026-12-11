@@ -61,7 +61,7 @@ export interface EvalReport {
   injectionBlocked: Rate;
   hallucination: { claims: number; ungrounded: number; rate: number; strippedPreAudit: number };
   stressTest: { fabricated: number; caught: number; rate: number };
-  dedup: { expectedMerges: number; correctMerges: number; unsafeMerges: number; mergeRecall: number };
+  dedup: { expectedMerges: number; correctMerges: number; unsafeMerges: number; mergeRecall: number; unsafePairs: Array<[string, string]> };
   piiLeaks: number;
   byLanguage: Record<string, Rate>;
   /** Whole split sent through the batched pipeline once: total wall time and amortised cost per report. */

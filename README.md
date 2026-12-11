@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
-![Tests](https://img.shields.io/badge/tests-167%20passing-2f6b35)
+![Tests](https://img.shields.io/badge/tests-173%20passing-2f6b35)
 ![Coverage](https://img.shields.io/badge/line%20coverage-99.5%25-2f6b35)
 ![Hallucination rate](https://img.shields.io/badge/hallucination%20rate-0%25-2f6b35)
 
@@ -46,7 +46,7 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 | Core | Priority queue (Critical / High / Medium / Low) with a reason on every card | `prioritizer@2.2.0`: 0-100 score plus named floor rules; `summarizeReasons()` renders “Why this priority” on every card with quoted evidence | `src/lib/pipeline/prioritizer.ts`, `tests/prioritizer.test.ts` |
 | Core | Flag unclear / suspicious / low-confidence reports as **Needs human verification** with Confirm / Edit / Reject | Auditor gate with 7 reason codes (injection, prank, stripped hallucination, missing location, confidence < 60%, unintelligible, Gemini-vs-rules disagreement). Dedicated lane, Zod-validated Edit dialog, C/E/R shortcuts, undo via Restore | `src/lib/pipeline/auditor.ts`, `src/components/queue/*`, `tests/components.test.tsx` |
 | Advanced | Multi-agent pipeline Extractor → Prioritizer → Deduper → Planner → Auditor with modular, versioned prompts | Five agents in `src/lib/pipeline/`, prompt registry with active + deprecated versions and changelogs; every report carries an `agent@version` trace | `src/lib/prompts/registry.ts`, `tests/pipeline.test.ts` |
-| Advanced | Merge duplicates, **never without location evidence** | `deduper@1.2.0` requires grounded location on both reports → same gazetteer id / identical place name → compatible hazard → 180-minute window → one corroborating signal. Text similarity alone never merges. | `src/lib/pipeline/deduper.ts`; eval: **0 unsafe merges** on both splits |
+| Advanced | Merge duplicates, **never without location evidence** | `deduper@1.3.0` requires grounded location on both reports → same gazetteer id / identical place name → compatible hazard → 180-minute window → one corroborating signal (same headcount and hazard, same life-threat type, or overlapping wording). Text similarity alone never merges. | `src/lib/pipeline/deduper.ts`; eval: **0 unsafe merges** on both splits |
 | Advanced | Team and resource suggestions in priority order, suggestions only | `planner@1.1.0` allocates life-saving tiers first. `status: "suggested"` and `autoDispatch: false` are **literal types**, so auto-dispatch cannot be represented. No dispatch button exists. | `src/lib/pipeline/planner.ts`, `tests/dedup-planner.test.ts` |
 | Advanced | Graceful fallback if the AI API fails | Model cascade → per-call timeout → circuit breaker (3 failures, 60 s) → per-report fallback to a deterministic multilingual engine. The UI states the engine and the fallback reason. | `src/lib/ai/gemini.ts`, `tests/gemini.test.ts` |
 | Bonus | Live dashboard with **Simulate Night** replay | 24-event scripted cyclone night (20:00 to 04:00) replayed through the real API at 1× / 4× / 16× with pause, resume and reset | `src/hooks/useNightReplay.ts`, `src/lib/simulation/nightScript.ts` |
@@ -58,7 +58,7 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 | Non-negotiable | No API keys in client code or repo | Key read only server-side (`x-goog-api-key` header, never in URLs or logs), `.env.example` only, CI secret scan | `src/lib/ai/config.ts`, `.github/workflows/ci.yml` |
 | Non-negotiable | Prompt-injection and XSS protection | Injection detector (EN / HI / BN), nonce-delimited untrusted input, model urgency ignored on suspicion, nonce-based CSP, no `dangerouslySetInnerHTML` (lint-enforced) | [SECURITY.md](SECURITY.md) |
 | Non-negotiable | PII masking | Phone (Latin / Bengali / Devanagari digits), email, Aadhaar, PAN masked **before** the model, storage or UI | `src/lib/security/pii.ts` |
-| Non-negotiable | Automated tests | 167 Vitest tests; coverage thresholds enforced in CI | [Testing](#testing) |
+| Non-negotiable | Automated tests | 173 Vitest tests; coverage thresholds enforced in CI | [Testing](#testing) |
 | Non-negotiable | Accessible, mobile-friendly UI | axe-core assertions in tests, WAI-ARIA tabs, focus-trapped dialog, skip link, 44 px targets, responsive 3 → 2 → 1 columns | [Accessibility](#accessibility) |
 | Non-negotiable | Visible decision-support disclaimer | Banner at the top, footer, and in every language | `src/components/layout/DisclaimerBanner.tsx` |
 
@@ -90,7 +90,7 @@ flowchart LR
 |---|---|---|---|
 | Extractor | `extractor@3.1.0` | LLM (Gemini) + deterministic fallback | Structured facts with verbatim evidence; batch of ≤ 8; cached |
 | Prioritizer | `prioritizer@2.2.0` | Deterministic policy | Explainable score; life-safety floor; Gemini can never lower a level, and raises fully only with grounded life-threat quotes (else one step) |
-| Deduper | `deduper@1.2.0` | Deterministic policy | Location-gated merges with corroboration |
+| Deduper | `deduper@1.3.0` | Deterministic policy | Location-gated merges with corroboration |
 | Planner | `planner@1.1.0` | Deterministic policy | Priority-ordered, suggestion-only resource plan; unmet needs |
 | Auditor | `auditor@2.0.0` | Deterministic policy | Re-grounds every claim, verification gate, map coordinates, queue invariants |
 
@@ -134,7 +134,7 @@ Reproduce with `npm run eval` (deterministic engine, no key needed) or `npm run 
 | PII leaks in output | 0 | **0** |
 | Rule-engine cost per report (whole split, batched) | ≈ 1 ms | < 0.1 ms |
 
-**Live Gemini.** A spot check of the extractor on four of the hardest paraphrases returned grounded, correct output: Gemini rated the live wire in water (`current er taar jole pore ache`) and the capsized boat Critical, both cases the rule engine misses. A full 112-case live run is reproducible with `npm run eval:live`. The attempt on 11 Dec 2026 exhausted the free-tier key's quota partway, and the rule engine took over transparently. The harness now batches 8 reports per call (14 calls instead of 112) and reports an `engineMix`, so a live run can never pass off fallback numbers as Gemini numbers.
+**Live Gemini (measured, partial).** On a free-tier key, provider 503s and 429s meant Gemini served 16 of 52 held-out reports, with the rest falling back per report. Even that mixed run raised held-out urgency accuracy from 75.0% to **82.7%** and critical recall from 73.7% to **89.5%**, with **0 hallucinations**. The first live run also exposed and fixed a real batch-validation bug (placeholder nulls). Details are in [EVALUATION.md §5](EVALUATION.md#5-live-gemini-evaluation). The harness records an `engineMix`, so a live run can never pass off fallback numbers as Gemini numbers.
 
 The rule engine was tuned on **dev only**. Held-out was written before tuning and never edited to pass, so the dev-to-held-out gap is reported as is. That engine is the **floor** when Gemini is down. The safety metrics (hallucination, fabrication catch rate, unsafe merges, PII) hold at their ideal values on both splits because they are enforced by construction, not learned.
 
@@ -174,7 +174,7 @@ Summary (full threat model in [SECURITY.md](SECURITY.md)):
 ## Testing
 
 ```
-npm run test:coverage   # 167 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
+npm run test:coverage   # 173 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
 ```
 
 Measured: **99.5% lines, 97.8% statements, 97.7% functions, 90.1% branches**.
@@ -244,7 +244,7 @@ src/
     i18n/              en, hi, bn
     client/            api, csv, highlight, mapPoints, queueReducer, storage, samples
     simulation/        Simulate Night script
-tests/                 167 tests (unit, API, component + axe, end-to-end)
+tests/                 173 tests (unit, API, component + axe, end-to-end)
 scripts/eval.ts        reproducible evaluation CLI
 ```
 

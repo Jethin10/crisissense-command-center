@@ -64,7 +64,7 @@ flowchart TB
     AD -- "auditor stripped more?" --> PZ2["re-rank on cleaned data"]
   end
   subgraph Queue["Whole queue (pure, browser + eval)"]
-    D["Deduper\ndeduper@1.2.0"] --> PL["Planner\nplanner@1.1.0"] --> QA["Auditor (queue invariants)"]
+    D["Deduper\ndeduper@1.3.0"] --> PL["Planner\nplanner@1.1.0"] --> QA["Auditor (queue invariants)"]
   end
   AD --> D
 ```
@@ -92,7 +92,7 @@ A transparent additive score (hazard base, life threats, injuries, headcount, vu
 Gemini's urgency can never lower the level (safety asymmetry). It can raise it fully only when it supplies a life-threat quote that survived grounding; an unsupported opinion moves the level by one step at most. It is ignored when injection is suspected. Animal-only "swept away" messages do not trigger the drowning floor.
 
 ### Deduper
-`mergeable(a, b)` ⇔ both have grounded locations ∧ same gazetteer id (or identical normalised free-text place) ∧ compatible hazards (water hazards are compatible with each other) ∧ |Δt| ≤ 180 min ∧ at least one corroborating signal (same headcount, same life-threat type, or token Jaccard ≥ 0.35). Headcounts of merged reports take the **maximum**, never the sum, because duplicates describe the same people.
+`mergeable(a, b)` ⇔ both have grounded locations ∧ same gazetteer id (or identical normalised free-text place) ∧ compatible hazards (water hazards are compatible with each other) ∧ |Δt| ≤ 180 min ∧ at least one corroborating signal (same headcount **with the same hazard**, same life-threat type, or token Jaccard ≥ 0.35). Headcounts of merged reports take the **maximum**, never the sum, because duplicates describe the same people.
 
 ### Planner
 Incidents are walked in priority order. Needs are sorted by life-saving tier, and each is served by the first unit type with stock, sized by `ceil(people / capacity)` and capped at 3 units per suggestion. One multi-role unit can cover several needs. Shortfalls appear as **unmet needs**. Output types use the literals `status: "suggested"` and `autoDispatch: false`.

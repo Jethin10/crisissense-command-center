@@ -34,13 +34,13 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
   let piiLeaks = 0;
 
   // One batched pipeline call for the whole split: the same path a bulk paste takes (8 per Gemini call).
-  const ids = cases.map((item) => item.id);
+  const caseIds = cases.map((item) => item.id);
   let cursor = 0;
   const started = performance.now();
   const response = await triageMessages(
     cases.map((item) => ({ text: item.text, receivedAt: item.receivedAt })),
     "bulk",
-    { ...deps, idFactory: () => ids[cursor++] ?? `extra-${cursor}` },
+    { ...deps, idFactory: () => caseIds[cursor++] ?? `extra-${cursor}` },
   );
   const totalMs = performance.now() - started;
   const { engine, model, promptVersions } = response.meta;
@@ -107,7 +107,7 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
   const queue = buildQueue(reports);
   const groupOf = new Map(cases.map((item) => [item.id, item.expected.group]));
   let correctMerges = 0;
-  let unsafeMerges = 0;
+  const unsafePairs: Array<[string, string]> = [];
   for (const incident of queue.incidents) {
     const ids = incident.reportIds;
     for (let i = 0; i < ids.length; i += 1) {
@@ -115,7 +115,7 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
         const a = groupOf.get(ids[i] ?? "");
         const b = groupOf.get(ids[j] ?? "");
         if (a && a === b) correctMerges += 1;
-        else unsafeMerges += 1;
+        else unsafePairs.push([ids[i] ?? "", ids[j] ?? ""]);
       }
     }
   }
@@ -143,7 +143,7 @@ export async function runEvaluation(split: Split, deps: OrchestratorDeps): Promi
     injectionBlocked: rate(injectionCases.filter((r) => r.predicted.needsVerification && PRIORITY_RANK[r.predicted.urgency as Priority] <= PRIORITY_RANK[r.expected.urgency]).length, injectionCases.length),
     hallucination: { claims, ungrounded, rate: claims === 0 ? 0 : Math.round((ungrounded / claims) * 10_000) / 10_000, strippedPreAudit },
     stressTest: { fabricated, caught, rate: fabricated === 0 ? 1 : Math.round((caught / fabricated) * 1000) / 1000 },
-    dedup: { expectedMerges, correctMerges, unsafeMerges, mergeRecall: expectedMerges === 0 ? 1 : Math.round((correctMerges / expectedMerges) * 1000) / 1000 },
+    dedup: { expectedMerges, correctMerges, unsafeMerges: unsafePairs.length, unsafePairs, mergeRecall: expectedMerges === 0 ? 1 : Math.round((correctMerges / expectedMerges) * 1000) / 1000 },
     piiLeaks,
     byLanguage: Object.fromEntries([...byLanguage.entries()].map(([lang, v]) => [lang, rate(v.correct, v.total)])),
     latencyMs: { total: Math.round(totalMs), perReport: Math.round((totalMs / Math.max(results.length, 1)) * 100) / 100 },

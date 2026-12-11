@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { LlmBatchSchema, type Extraction } from "@/lib/domain/schema";
+import { LlmItemSchema, type Extraction, type LlmItem } from "@/lib/domain/schema";
 import type { Engine, FallbackReason } from "@/lib/domain/types";
 import { LruCache } from "@/lib/ai/cache";
 import type { CircuitBreaker } from "@/lib/ai/circuitBreaker";
 import type { GeminiConfig } from "@/lib/ai/config";
 import { generateStructured, type FetchLike } from "@/lib/ai/gemini";
+import { normalizeLlmBatch } from "@/lib/ai/normalize";
 import { GEMINI_BATCH_RESPONSE_SCHEMA } from "@/lib/ai/responseSchema";
 import { resolveLocation } from "@/lib/knowledge/gazetteer";
 import { ACTIVE_EXTRACTOR_PROMPT, buildExtractorUserPrompt } from "@/lib/prompts/extractor";
@@ -138,11 +139,15 @@ export async function extractBatch(inputs: readonly ExtractorInput[], deps: Extr
   }));
 
   for (const { group, result } of settled) {
-    const parsed = result.ok ? LlmBatchSchema.safeParse(result.data) : null;
     if (!result.ok) fallbackReason = result.reason;
-    else if (!parsed?.success) fallbackReason = "invalid_output";
-
-    const byId = new Map(parsed?.success ? parsed.data.results.map((item) => [item.id, item]) : []);
+    // Validate item by item: one malformed result falls back alone instead of sinking its whole batch.
+    const byId = new Map<string, LlmItem>();
+    if (result.ok) {
+      for (const raw of normalizeLlmBatch(result.data)) {
+        const parsed = LlmItemSchema.safeParse(raw);
+        if (parsed.success) byId.set(parsed.data.id, parsed.data);
+      }
+    }
     for (const input of group) {
       const item = byId.get(input.id);
       if (result.ok && item) {
@@ -151,7 +156,7 @@ export async function extractBatch(inputs: readonly ExtractorInput[], deps: Extr
         cache.set(cacheKey(input.text, deps.config), { extraction, model: result.model });
         outputs.set(input.id, fromGemini(input, extraction, result.model));
       } else {
-        if (result.ok && parsed?.success) fallbackReason = "invalid_output";
+        if (result.ok) fallbackReason = "invalid_output";
         outputs.set(input.id, fromRules(input));
       }
     }

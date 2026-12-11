@@ -84,11 +84,9 @@ export type GroundedCount = z.infer<typeof GroundedCountSchema>;
 export type GroundedResource = z.infer<typeof GroundedResourceSchema>;
 export type Injuries = z.infer<typeof InjuriesSchema>;
 
-/** Gemini batch output: one extraction per input id. */
-export const LlmBatchSchema = z.object({
-  results: z.array(ExtractionSchema.extend({ id: z.string().min(1).max(40) })).max(20),
-});
-export type LlmBatch = z.infer<typeof LlmBatchSchema>;
+/** One Gemini batch result item: an extraction tagged with the report id it answers. */
+export const LlmItemSchema = ExtractionSchema.extend({ id: z.string().min(1).max(40) });
+export type LlmItem = z.infer<typeof LlmItemSchema>;
 
 export const CHANNELS = ["text", "bulk", "csv", "voice", "simulation"] as const;
 export const ChannelSchema = z.enum(CHANNELS);
