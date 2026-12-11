@@ -9,13 +9,19 @@ import { buildQueue, type QueueView } from "@/lib/pipeline/queue";
 
 const STORAGE_KEY = "crisissense.queue.v1";
 
+export interface SubmitSummary {
+  reports: number;
+  verify: number;
+}
+
 export type RequestStatus = { state: "idle" } | { state: "loading" } | { state: "error"; message: string };
 
 export interface TriageQueue {
   state: QueueState;
   view: QueueView;
   status: RequestStatus;
-  submit: (messages: readonly OutgoingMessage[], channel: Channel) => Promise<boolean>;
+  /** Resolves to a small summary on success (for the toast), or null on failure. */
+  submit: (messages: readonly OutgoingMessage[], channel: Channel) => Promise<SubmitSummary | null>;
   confirm: (id: string) => void;
   edit: (id: string, edit: OperatorEdit) => void;
   reject: (id: string) => void;
@@ -44,17 +50,17 @@ export function useTriageQueue(): TriageQueue {
 
   const view = useMemo(() => buildQueue(state.reports, state.reviews), [state.reports, state.reviews]);
 
-  const submit = useCallback(async (messages: readonly OutgoingMessage[], channel: Channel): Promise<boolean> => {
-    if (messages.length === 0) return false;
+  const submit = useCallback(async (messages: readonly OutgoingMessage[], channel: Channel): Promise<SubmitSummary | null> => {
+    if (messages.length === 0) return null;
     setStatus({ state: "loading" });
     try {
       const response = await postTriage(messages, channel);
       dispatch({ type: "ingest", response, at: new Date().toISOString() });
       setStatus({ state: "idle" });
-      return true;
+      return { reports: response.reports.length, verify: response.reports.filter((report) => report.needsVerification).length };
     } catch (error: unknown) {
       setStatus({ state: "error", message: error instanceof Error ? error.message : "unknown error" });
-      return false;
+      return null;
     }
   }, []);
 

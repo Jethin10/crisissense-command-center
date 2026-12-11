@@ -209,7 +209,13 @@ export function prioritize({ extraction, text, engine, security }: PrioritizeInp
   const floor = applyFloors({ threats, extraction, vulnerable: vulnerable !== null, helpRequested: HELP_REQUEST_PATTERN.test(text) });
   if (PRIORITY_RANK[floor.floor] > PRIORITY_RANK[level]) {
     level = floor.floor;
-    if (floor.why) reasons.unshift(floor.why);
+    if (floor.why) {
+      // The floor sentence already names its trigger; drop the now-redundant per-threat line.
+      const why = floor.why;
+      const rest = reasons.filter((reason) => !why.includes(reason));
+      reasons.length = 0;
+      reasons.push(why, ...rest);
+    }
   }
 
   if (engine === "gemini") {

@@ -1,5 +1,6 @@
 "use client";
 
+import { MapPinned, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { MapPoint } from "@/lib/client/mapPoints";
 import { useLocale } from "../common/LocaleProvider";
@@ -14,9 +15,17 @@ export function VerifiedMap({ points }: { points: readonly MapPoint[] }) {
   const { t } = useLocale();
   return (
     <div className="map-panel">
-      <p className="hint">{t("mapNote")}</p>
+      <p className="notice notice-safe">
+        <ShieldCheck aria-hidden="true" size={16} />
+        {t("mapNote")}
+      </p>
       {points.length === 0 ? (
-        <p className="empty">{t("mapEmpty")}</p>
+        <div className="empty-state empty-compact">
+          <span className="empty-icon" aria-hidden="true">
+            <MapPinned size={24} />
+          </span>
+          <p className="empty">{t("mapEmpty")}</p>
+        </div>
       ) : (
         <>
           <LeafletMapCanvas points={points} label={`${t("panelMap")}: ${points.length}`} />

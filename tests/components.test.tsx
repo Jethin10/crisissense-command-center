@@ -50,7 +50,7 @@ describe("Tabs", () => {
 
 describe("LocaleProvider and header", () => {
   it("switches UI language, updates <html lang> and persists the choice", async () => {
-    renderWithLocale(<AppHeader health={{ engine: "rules", reason: "not_configured" }} stats={{ total: 1, incidents: 1, verify: 0 }} />);
+    renderWithLocale(<AppHeader health={{ engine: "rules", reason: "not_configured" }} theme="dark" onToggleTheme={vi.fn()} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("CrisisSense Command");
     expect(screen.getByRole("status")).toHaveTextContent("Offline rule engine");
     await userEvent.selectOptions(screen.getByLabelText("Interface language"), "bn");
@@ -59,11 +59,11 @@ describe("LocaleProvider and header", () => {
     expect(window.localStorage.getItem("crisissense.locale")).toBe('"bn"');
   });
   it("shows Gemini and unknown engine states", () => {
-    const { rerender } = renderWithLocale(<AppHeader health={{ engine: "gemini", reason: null }} stats={{ total: 0, incidents: 0, verify: 0 }} />);
+    const { rerender } = renderWithLocale(<AppHeader health={{ engine: "gemini", reason: null }} theme="light" onToggleTheme={vi.fn()} />);
     expect(screen.getByRole("status")).toHaveTextContent("Gemini online");
     rerender(
       <LocaleProvider>
-        <AppHeader health={{ engine: "unknown", reason: null }} stats={{ total: 0, incidents: 0, verify: 0 }} />
+        <AppHeader health={{ engine: "unknown", reason: null }} theme="dark" onToggleTheme={vi.fn()} />
       </LocaleProvider>,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Checking AI status");

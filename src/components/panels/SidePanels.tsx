@@ -1,5 +1,6 @@
 "use client";
 
+import { ClipboardList, Gauge, Map, ScrollText } from "lucide-react";
 import { useState } from "react";
 import type { MapPoint } from "@/lib/client/mapPoints";
 import type { AuditLogEntry } from "@/lib/domain/types";
@@ -23,10 +24,10 @@ export function SidePanels({ view, points, log }: { view: QueueView; points: rea
         active={active}
         onChange={setActive}
         items={[
-          { key: "plan", label: t("panelPlan"), badge: view.plan.suggestions.length },
-          { key: "map", label: t("panelMap"), badge: points.length },
-          { key: "trust", label: t("panelTrust") },
-          { key: "audit", label: t("panelAudit") },
+          { key: "plan", label: t("tabPlan"), badge: view.plan.suggestions.length, icon: ClipboardList },
+          { key: "map", label: t("tabMap"), badge: points.length, icon: Map },
+          { key: "trust", label: t("tabTrust"), icon: Gauge },
+          { key: "audit", label: t("tabAudit"), icon: ScrollText },
         ]}
       >
         {active === "map" ? <VerifiedMap points={points} /> : null}

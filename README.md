@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Jethin10/crisissense-command-center/actions/workflows/ci.yml)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
-![Tests](https://img.shields.io/badge/tests-173%20passing-2f6b35)
+![Tests](https://img.shields.io/badge/tests-175%20passing-2f6b35)
 ![Coverage](https://img.shields.io/badge/line%20coverage-99.5%25-2f6b35)
 ![Hallucination rate](https://img.shields.io/badge/hallucination%20rate-0%25-2f6b35)
 
@@ -58,7 +58,7 @@ Deep dives: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · [EVALUATION.md](EVALUATION.m
 | Non-negotiable | No API keys in client code or repo                                                                                                                                      | Key read only server-side (`x-goog-api-key` header, never in URLs or logs), `.env.example` only, CI secret scan                                                                                                                                                                          | `src/lib/ai/config.ts`, `.github/workflows/ci.yml`                                    |
 | Non-negotiable | Prompt-injection and XSS protection                                                                                                                                     | Injection detector (EN / HI / BN), nonce-delimited untrusted input, model urgency ignored on suspicion, nonce-based CSP, no `dangerouslySetInnerHTML` (lint-enforced)                                                                                                                    | [SECURITY.md](SECURITY.md)                                                            |
 | Non-negotiable | PII masking                                                                                                                                                             | Phone (Latin / Bengali / Devanagari digits), email, Aadhaar, PAN masked **before** the model, storage or UI                                                                                                                                                                              | `src/lib/security/pii.ts`                                                             |
-| Non-negotiable | Automated tests                                                                                                                                                         | 173 Vitest tests; coverage thresholds enforced in CI                                                                                                                                                                                                                                     | [Testing](#testing)                                                                   |
+| Non-negotiable | Automated tests                                                                                                                                                         | 175 Vitest tests; coverage thresholds enforced in CI                                                                                                                                                                                                                                     | [Testing](#testing)                                                                   |
 | Non-negotiable | Accessible, mobile-friendly UI                                                                                                                                          | axe-core assertions in tests, WAI-ARIA tabs, focus-trapped dialog, skip link, 44 px targets, responsive 3 → 2 → 1 columns                                                                                                                                                                | [Accessibility](#accessibility)                                                       |
 | Non-negotiable | Visible decision-support disclaimer                                                                                                                                     | Banner at the top, footer, and in every language                                                                                                                                                                                                                                         | `src/components/layout/DisclaimerBanner.tsx`                                          |
 
@@ -152,6 +152,17 @@ Summary (full threat model in [SECURITY.md](SECURITY.md)):
 - **Headers**: HSTS (preload), `X-Frame-Options: DENY`, `nosniff`, strict referrer, `Permissions-Policy` (microphone limited to self, for dictation), COOP/CORP, `poweredByHeader: false`.
 - **Supply chain**: `npm audit` reports 0 vulnerabilities (a build-time `postcss` advisory is pinned via `overrides`), and CI fails on high-severity production advisories.
 
+## Operator experience
+
+A dark-first operations console (control rooms run dimmed), with a one-click light theme that is remembered per operator:
+
+- **Situation strip**: open Critical and High incidents, reports awaiting verification, merged incidents vs raw reports, and people affected. The Critical tile glows when it is non-zero.
+- **Scannable cards**: priority badge and score, hazard icon, location and time, a one-line "Why", fact chips (place, headcount, injuries, needs) that show their source quote on hover, and the original message with every piece of evidence highlighted. Full extraction, confidence meter and agent trace sit behind "Details & evidence".
+- **One-click demo**: the empty queue offers _Load sample batch_ and _Simulate night_. A toast confirms each batch ("8 reports triaged · 3 need verification").
+- **Fast intake**: segmented single / bulk / CSV modes, Ctrl+Enter to analyze, character counter, dictation, and labelled sample chips (Hinglish, romanised Bengali, Bengali script, injection, prank, no location).
+- **Side panels**: resource plan grouped by incident, a verified-only map with theme-aware tiles plus a data table, a Trust dashboard with a heat-mapped confusion matrix, and an audit timeline.
+- **Typography**: self-hosted Inter, Space Grotesk and JetBrains Mono, plus Noto Sans Bengali and Devanagari. No third-party font requests, CSP `font-src 'self'`, and Indic faces load only when those scripts appear.
+
 ## Accessibility
 
 - Semantic landmarks (`header`, `main`, `aside`, `footer`), one `h1`, ordered heading levels, and a skip link to the queue.
@@ -168,13 +179,13 @@ Summary (full threat model in [SECURITY.md](SECURITY.md)):
 - **Caching**: an LRU cache (500 entries, 1 h) of validated model output keyed by SHA-256 of prompt version, model list and masked text. Repeat and duplicate messages cost no tokens.
 - **Circuit breaker**: after 3 consecutive failures the server stops paying timeouts for 60 s.
 - **Cheap path first**: the deterministic engine costs about 1 ms per report or less, and the eval endpoint is memoised and CDN-cached (`s-maxage=3600`).
-- **Bundle**: first-load JS is **155 kB** (route 51 kB). Leaflet is code-split with `next/dynamic` and loads only when the map tab opens. System fonts mean zero font bytes, and production source maps are off.
+- **Bundle**: first-load JS is **166 kB** (route 62 kB). Leaflet is code-split with `next/dynamic` and loads only when the map tab opens. Icons are tree-shaken per import, Indic font subsets load only on demand via `unicode-range`, and production source maps are off.
 - **Queue agents are pure** and memoised (`useMemo`), so operator actions never hit the network.
 
 ## Testing
 
 ```
-npm run test:coverage   # 173 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
+npm run test:coverage   # 175 tests, thresholds enforced: lines 97, statements 97, functions 95, branches 88
 ```
 
 Measured: **99.5% lines, 97.8% statements, 97.7% functions, 90.1% branches**.
@@ -244,7 +255,7 @@ src/
     i18n/              en, hi, bn
     client/            api, csv, highlight, mapPoints, queueReducer, storage, samples
     simulation/        Simulate Night script
-tests/                 173 tests (unit, API, component + axe, end-to-end)
+tests/                 175 tests (unit, API, component + axe, end-to-end)
 scripts/eval.ts        reproducible evaluation CLI
 ```
 

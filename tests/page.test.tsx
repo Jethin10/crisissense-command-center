@@ -44,31 +44,41 @@ describe("Command center end to end", () => {
   it("triages a message, verifies it, plots it, plans for it and logs every step", async () => {
     const { container } = render(<HomePage />);
     expect(screen.getAllByText(/Decision-support prototype/).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.getByRole("status", { name: "" })).toHaveTextContent(/Offline rule engine/));
+    expect(await screen.findByText("Offline rule engine")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Citizen message"), "Sutahata mein 5 log chhat pe phase hue hain, paani badh raha hai. call 9876543210");
     await userEvent.click(screen.getByRole("button", { name: "Analyze" }));
 
     const card = await screen.findByRole("article");
     expect(within(card).getByText(/life-safety floor|Critical/, { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText(/1 reports triaged/)).toBeInTheDocument();
     expect(card).not.toHaveTextContent("9876543210");
     expect(screen.getByText(/AI unavailable \(not configured\)/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: /Verified map/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Map/ }));
     expect(screen.getByText(/No verified locations yet/)).toBeInTheDocument();
 
     await userEvent.click(within(card).getByRole("button", { name: /^Confirm/ }));
     expect(await screen.findByTestId("leaflet")).toHaveTextContent("Sutahata");
     expect(screen.getByRole("table")).toHaveTextContent("Sutahata");
 
-    await userEvent.click(screen.getByRole("tab", { name: /Resource plan/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Plan/ }));
     expect(screen.getByText(/NDRF flood rescue boat team/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: /Audit log/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Audit/ }));
     expect(screen.getByRole("log")).toHaveTextContent(/confirmed/);
 
     expect(await axeViolations(container)).toEqual([]);
     expect(window.localStorage.getItem("crisissense.queue.v1")).not.toContain("9876543210");
+  });
+
+  it("loads a sample batch from the empty state and toggles the theme", async () => {
+    render(<HomePage />);
+    await userEvent.click(screen.getByRole("button", { name: "Load sample batch" }));
+    expect((await screen.findAllByRole("article")).length).toBeGreaterThan(3);
+    expect(screen.getByRole("region", { name: "Situation overview" })).toHaveTextContent(/Critical/);
+    await userEvent.click(screen.getByRole("button", { name: /Switch to (light|dark) theme/ }));
+    expect(document.documentElement.dataset.theme).toMatch(/light|dark/);
   });
 
   it("edits through the dialog, restores persisted state and clears the queue", async () => {
@@ -135,7 +145,7 @@ describe("VerifiedMap and SidePanels", () => {
     expect(screen.getByText("No suggestions yet.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Trust" }));
     expect(await screen.findByText("Urgency accuracy")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Audit log" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Audit" }));
     expect(screen.getByText("No operator actions yet.")).toBeInTheDocument();
   });
 });

@@ -10,8 +10,11 @@ export function PriorityBadge({ level, score }: { level: Priority; score?: numbe
   const { t } = useLocale();
   return (
     <span className={`badge badge-${level}`}>
-      <span aria-hidden="true">{ICON[level]}</span> {t(level)}
-      {score !== undefined ? <span className="badge-score"> {score}</span> : null}
+      <span aria-hidden="true" className="badge-shape">
+        {ICON[level]}
+      </span>
+      {t(level)}
+      {score !== undefined ? <span className="badge-score mono"> {score}</span> : null}
     </span>
   );
 }

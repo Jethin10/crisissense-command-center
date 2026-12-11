@@ -46,6 +46,12 @@ describe("highlightEvidence", () => {
       { text: "5 log", label: "people" },
     ]);
   });
+
+  it("keeps Bengali vowel signs inside the highlight instead of orphaning them", () => {
+    const segments = highlightEvidence("হলদিয়া বন্দরের কাছে", [{ quote: "হলদিয়া বন্দর", label: "location" }]);
+    expect(segments[0]).toEqual({ text: "হলদিয়া বন্দরে", label: "location" });
+    expect(segments[1]?.text.startsWith("র")).toBe(true);
+  });
 });
 
 describe("storage helpers", () => {

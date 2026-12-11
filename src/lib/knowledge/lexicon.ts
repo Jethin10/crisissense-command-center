@@ -42,7 +42,7 @@ export const HAZARD_RULES: ReadonlyArray<LexiconRule<Hazard>> = [
   {
     id: "medical",
     pattern:
-      /\b(?:heart attack|chest pain|labou?r pain|in labou?r|delivery pain|pregnan\w*|unconscious|snake ?bite|bitten by (?:a )?snake|saa?np|shaap|diarrh\w*|cholera|vomiting|high fever|bukhar|jwor|jor|behosh|oga?yan|asthma|breathing problem|saans|dialysis)\b|প্রসব|জ্বর|অজ্ঞান|সাপে কামড়|ডায়রিয়া|प्रसव|बुखार|बेहोश|सांप|दिल का दौरा/iu,
+      /\b(?:heart attack|chest pain|labou?r pain|in labou?r|delivery pain|prasav|proshob|prosob|pregnan\w*|unconscious|snake ?bite|bitten by (?:a )?snake|saa?np|shaap|diarrh\w*|cholera|vomiting|high fever|bukhar|jwor|jor|behosh|oga?yan|asthma|breathing problem|saans|dialysis)\b|প্রসব|জ্বর|অজ্ঞান|সাপে কামড়|ডায়রিয়া|प्रसव|बुखार|बेहोश|सांप|दिल का दौरा/iu,
   },
 ];
 
