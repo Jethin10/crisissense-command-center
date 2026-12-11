@@ -57,13 +57,3 @@ export function jaccard(a: readonly string[], b: readonly string[]): number {
 export function escapeRegExp(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-
-/** Short, stable, non-cryptographic hash (FNV-1a) for ids and cache keys in pure code. */
-export function fnv1a(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
-}

@@ -17,12 +17,13 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text-summary", "text", "json-summary", "lcov"],
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.d.ts", "src/app/layout.tsx", "src/components/map/LeafletMapCanvas.tsx"],
+      // Type-only modules have no runtime code; the Leaflet canvas needs a real browser (covered by the mocked map tests).
+      exclude: ["src/**/*.d.ts", "src/lib/domain/types.ts", "src/lib/prompts/types.ts", "src/app/layout.tsx", "src/components/map/LeafletMapCanvas.tsx"],
       thresholds: {
-        lines: 90,
-        statements: 90,
-        functions: 90,
-        branches: 80,
+        lines: 97,
+        statements: 97,
+        functions: 95,
+        branches: 88,
       },
     },
   },

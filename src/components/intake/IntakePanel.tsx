@@ -22,6 +22,16 @@ const MODES: ReadonlyArray<{ key: Mode; label: "modeSingle" | "modeBulk" | "mode
   { key: "csv", label: "modeCsv" },
 ];
 
+/** FileReader-based read (works in every browser, unlike Blob.text in some embedded webviews). */
+function readFileText(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsText(file);
+  });
+}
+
 export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
   const { t } = useLocale();
   const id = useId();
@@ -52,7 +62,7 @@ export function IntakePanel({ status, onSubmit }: IntakePanelProps) {
   const onFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];
     if (!file || file.size > 200_000) return;
-    setCsvMessages(messagesFromCsv(await file.text()));
+    setCsvMessages(messagesFromCsv(await readFileText(file)));
   };
 
   return (
